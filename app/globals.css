@@ -17,6 +17,11 @@
   --band-medium-ink: #8a3a00;
   --band-long: #fbdcdc;
   --band-long-ink: #8f1d1d;
+
+  /* Yellow notice explaining long waits. */
+  --notice: #fff1b8;
+  --notice-ink: #4f3a00;
+  --notice-line: #d9ac2b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +41,10 @@
     --band-medium-ink: #ffbe85;
     --band-long: #4a1717;
     --band-long-ink: #ffb0b0;
+
+    --notice: #3d3005;
+    --notice-ink: #fae28c;
+    --notice-line: #94741a;
   }
 }
 
@@ -54,6 +63,9 @@
   --color-band-medium-ink: var(--band-medium-ink);
   --color-band-long: var(--band-long);
   --color-band-long-ink: var(--band-long-ink);
+  --color-notice: var(--notice);
+  --color-notice-ink: var(--notice-ink);
+  --color-notice-line: var(--notice-line);
   --font-sans: var(--font-geist-sans);
 }
 

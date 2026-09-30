@@ -8,7 +8,7 @@ It is an **estimate, not a live count**. The page says so to visitors.
 
 1. **If you arrive now:** the estimated wait and roughly when they would get in.
 2. **Wait times by time of day** for today and each of the next 6 days.
-3. **Shortest wait today.**
+3. **Shortest wait today**, and a yellow notice on days with long waits saying why: weekend, school holidays, public holiday, or hot or wet weather in the forecast.
 4. **How busy is it?** A collapsed section with the usual number of people. This is secondary; the wait is the focus.
 
 All times are Auckland time, whatever the visitor's device is set to.

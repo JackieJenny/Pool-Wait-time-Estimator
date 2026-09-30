@@ -7,6 +7,7 @@ import { bestRemaining, bestTimeLabel, currentStatus, visibleDays, type DayTimel
 import { formatWait, type LiveOverride } from "@/lib/waitSources";
 import { BusySection } from "./BusySection";
 import { DayPicker } from "./DayPicker";
+import { LongWaitNotice } from "./LongWaitNotice";
 import { NowCard } from "./NowCard";
 import { PageFooter } from "./PageFooter";
 import { Timeline } from "./Timeline";
@@ -103,6 +104,8 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd }: Wai
             </p>
           )}
         </div>
+
+        <LongWaitNotice reasons={selected.reasons} dayLabel={dayLabel} />
 
         <Timeline
           timeline={selected}

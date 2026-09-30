@@ -161,3 +161,47 @@ describe("bestTimeLabel", () => {
     expect(bestTimeLabel(bestRemaining(saturday, 720)!, 720)).toBe("6pm");
   });
 });
+
+describe("long-wait reasons", () => {
+  const reasons = (ymd: string, context: BuildContext = ctx) => buildDayTimeline(ymd, context).reasons;
+
+  it("gives no reasons on a term-time weekday, which has no long waits", () => {
+    expect(reasons("2026-10-13")).toEqual([]);
+    expect(reasons("2026-10-13", { ...ctx, forecast: { "2026-10-13T13": { tempC: 30, rainMm: 3 } } })).toEqual([]);
+  });
+  it("names the weekend", () => {
+    expect(reasons("2026-10-17")).toEqual(["weekend"]);
+  });
+  it("names the school holidays on a weekday", () => {
+    expect(reasons("2026-10-01")).toEqual(["school-holiday"]);
+  });
+  it("names both the weekend and the school holidays when both apply", () => {
+    expect(reasons("2026-10-03")).toEqual(["weekend", "school-holiday"]);
+  });
+  it("names a public holiday", () => {
+    expect(reasons("2026-10-26")).toEqual(["public-holiday"]);
+  });
+  it("names a teacher-only day", () => {
+    const calendar = { ...CALENDAR, teacherOnlyDays: ["2026-10-14"] };
+    expect(reasons("2026-10-14", { ...ctx, calendar })).toEqual(["teacher-only"]);
+  });
+  it("adds hot weather when the forecast is 25 degrees or more while open", () => {
+    expect(reasons("2026-10-17", { ...ctx, forecast: { "2026-10-17T13": { tempC: 28, rainMm: 0 } } })).toEqual(["weekend", "hot"]);
+    expect(reasons("2026-10-17", { ...ctx, forecast: { "2026-10-17T13": { tempC: 24.9, rainMm: 0 } } })).toEqual(["weekend"]);
+  });
+  it("adds rain when the forecast is wet while open", () => {
+    expect(reasons("2026-10-17", { ...ctx, forecast: { "2026-10-17T11": { tempC: 16, rainMm: 1.5 } } })).toEqual(["weekend", "rain"]);
+    expect(reasons("2026-10-17", { ...ctx, forecast: { "2026-10-17T11": { tempC: 16, rainMm: 0.2 } } })).toEqual(["weekend"]);
+  });
+  it("ignores forecast weather outside opening hours", () => {
+    expect(reasons("2026-10-17", { ...ctx, forecast: { "2026-10-17T22": { tempC: 30, rainMm: 5 } } })).toEqual(["weekend"]);
+  });
+  it("never blames the weather without a real forecast", () => {
+    // A January Saturday: typical weather is warm, but there is no forecast that far ahead.
+    expect(reasons("2027-01-09")).toEqual(["weekend", "school-holiday"]);
+  });
+  it("gives no reasons on a closed day", () => {
+    const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed for maintenance" } };
+    expect(reasons("2026-10-17", { ...ctx, calendar })).toEqual([]);
+  });
+});

@@ -2,7 +2,7 @@
 
 import type { Calendar } from "@/data";
 import { CLASSES, NO_CLASS_DATES } from "@/data/classes";
-import { getDayInfo, slotsForDay, type DayInfo } from "./dayType";
+import { getDayInfo, isSchoolHoliday, slotsForDay, type DayInfo } from "./dayType";
 import { buildFeatures, predict, type ModelFile } from "./model";
 import { addDays, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
 import { resolveWait, roundWait, waitBand, type LiveOverride, type WaitBand, type WaitEstimate } from "./waitSources";
@@ -31,11 +31,20 @@ export interface DayClass {
   end: number;
 }
 
+/** Why a day's waits are long. */
+export type WaitReason = "weekend" | "school-holiday" | "public-holiday" | "teacher-only" | "hot" | "rain";
+
 export interface DayTimeline {
   day: DayInfo;
   rows: TimelineRow[];
   classes: DayClass[];
+  /** Empty unless the day has a long wait. */
+  reasons: WaitReason[];
 }
+
+// The forecast counts as a reason from these levels, in line with the weather effect the model was trained on.
+const HOT_FROM_C = 25;
+const WET_ABOVE_MM = 0.2;
 
 export interface BuildContext {
   /** null means the model file failed validation; waits then come from the staff table. */
@@ -56,9 +65,32 @@ function classesFor(day: DayInfo): DayClass[] {
     .filter((poolClass) => poolClass.start >= day.open && poolClass.end <= day.close);
 }
 
+function reasonsFor(day: DayInfo, rows: TimelineRow[], ctx: BuildContext): WaitReason[] {
+  if (!rows.some((row) => row.band === "long")) return [];
+
+  const reasons: WaitReason[] = [];
+  if (dowOf(day.ymd) >= 5) reasons.push("weekend");
+  if (day.holidayReason === "public-holiday") reasons.push("public-holiday");
+  else if (isSchoolHoliday(day.ymd, ctx.calendar)) reasons.push("school-holiday");
+  else if (day.holidayReason === "teacher-only") reasons.push("teacher-only");
+
+  // Only a real forecast counts: typical seasonal weather is never given as a reason.
+  let hot = false;
+  let wet = false;
+  for (let hour = Math.floor(day.open / 60); hour * 60 < day.close; hour++) {
+    const weather = ctx.forecast[`${day.ymd}T${String(hour).padStart(2, "0")}`];
+    if (!weather) continue;
+    if (weather.tempC >= HOT_FROM_C) hot = true;
+    if (weather.rainMm > WET_ABOVE_MM) wet = true;
+  }
+  if (hot) reasons.push("hot");
+  if (wet) reasons.push("rain");
+  return reasons;
+}
+
 export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
   const day = getDayInfo(ymd, ctx.calendar);
-  if (day.closed) return { day, rows: [], classes: [] };
+  if (day.closed) return { day, rows: [], classes: [], reasons: [] };
 
   const classes = classesFor(day);
   const slots = slotsForDay(day).filter((slot) => toMinutes(slot.start) < day.close);
@@ -91,7 +123,7 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
     };
   });
 
-  return { day, rows, classes };
+  return { day, rows, classes, reasons: reasonsFor(day, rows, ctx) };
 }
 
 export function buildDays(startYmd: string, count: number, ctx: BuildContext): DayTimeline[] {
