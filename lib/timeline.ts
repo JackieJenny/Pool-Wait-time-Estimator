@@ -1,8 +1,8 @@
 // Builds the rows the visitor page shows, and answers "what if I arrive now?".
 
-import { SCHEDULE, type Calendar } from "@/data";
+import type { Calendar } from "@/data";
 import { CLASSES, NO_CLASS_DATES } from "@/data/classes";
-import { getDayInfo, type DayInfo } from "./dayType";
+import { getDayInfo, slotsForDay, type DayInfo } from "./dayType";
 import { buildFeatures, predict, type ModelFile } from "./model";
 import { addDays, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
 import { resolveWait, roundWait, waitBand, type LiveOverride, type WaitBand, type WaitEstimate } from "./waitSources";
@@ -61,7 +61,7 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
   if (day.closed) return { day, rows: [], classes: [] };
 
   const classes = classesFor(day);
-  const slots = SCHEDULE[day.pattern].slots.filter((slot) => toMinutes(slot.start) < day.close);
+  const slots = slotsForDay(day).filter((slot) => toMinutes(slot.start) < day.close);
 
   const rows = slots.map((slot, index): TimelineRow => {
     const start = toMinutes(slot.start);

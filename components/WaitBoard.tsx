@@ -21,9 +21,9 @@ const getMinuteStamp = (): number | null => Math.floor(Date.now() / 60_000);
 const getServerMinuteStamp = (): number | null => null;
 
 const HOLIDAY_NOTES = {
-  "school-holiday": "School holidays: weekend hours and crowds apply.",
+  "school-holiday": "School holidays: as busy as a weekend, with the usual weekday opening hours.",
   "public-holiday": "Public holiday: weekend hours and crowds apply.",
-  "teacher-only": "Teacher-only day: weekend hours and crowds apply.",
+  "teacher-only": "Teacher-only day: as busy as a weekend, with the usual weekday opening hours.",
 } as const;
 
 interface WaitBoardProps {

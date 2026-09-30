@@ -32,24 +32,46 @@ def day_info(day: date, config: dict) -> dict:
     ymd = day.isoformat()
 
     is_weekend = day.weekday() >= 5
+    is_public_holiday = ymd in calendar["publicHolidays"]
     is_holiday = (
-        ymd in calendar["publicHolidays"]
+        is_public_holiday
         or ymd in calendar["teacherOnlyDays"]
         or any(start <= ymd <= end for start, end in calendar["schoolHolidays"])
     )
+    # Holidays are as busy as a weekend, but only weekends and public holidays
+    # change the opening hours. A school-holiday weekday keeps weekday hours.
     pattern = "weekend" if is_weekend or is_holiday else "weekday"
+    hours_pattern = "weekend" if is_weekend or is_public_holiday else "weekday"
     schedule = config["schedule"][pattern]
+    hours = config["schedule"][hours_pattern]
 
-    normal_close = to_minutes(schedule["close"])
+    normal_close = to_minutes(hours["close"])
     training_close = to_minutes(calendar["lifeguardClose"])
     early_close = ymd in calendar["lifeguardTraining"] and training_close < normal_close
 
     return {
         "pattern": pattern,
         "closed": ymd in calendar["closedDates"],
-        "open": to_minutes(schedule["open"]),
+        "open": to_minutes(hours["open"]),
         "close": training_close if early_close else normal_close,
         "early_close": early_close,
         "capacity": schedule["capacity"],
-        "slots": schedule["slots"],
+        "slots": slots_for_day(pattern, hours_pattern, config),
     }
+
+
+def slots_for_day(pattern: str, hours_pattern: str, config: dict) -> list:
+    """The day's slots before any early close. Mirrors slotsForDay in lib/dayType.ts."""
+    schedule = config["schedule"]
+    if pattern == hours_pattern:
+        return schedule[pattern]["slots"]
+
+    # Weekend crowds on weekday hours: weekday slots fill the early morning and evening.
+    weekend_open = to_minutes(schedule["weekend"]["open"])
+    weekend_close = to_minutes(schedule["weekend"]["close"])
+    weekday_slots = schedule["weekday"]["slots"]
+    return (
+        [slot for slot in weekday_slots if to_minutes(slot["start"]) < weekend_open]
+        + schedule["weekend"]["slots"]
+        + [slot for slot in weekday_slots if to_minutes(slot["start"]) >= weekend_close]
+    )

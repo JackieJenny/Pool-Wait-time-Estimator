@@ -32,7 +32,7 @@ export function DayPicker({ days, todayYmd, selectedYmd, onSelect }: DayPickerPr
                   aria-hidden="true"
                   className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${selected ? "bg-surface" : "bg-accent"}`}
                 />
-                <span className="sr-only">, holiday hours</span>
+                <span className="sr-only">, holiday</span>
               </>
             )}
           </button>

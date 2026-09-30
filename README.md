@@ -37,7 +37,7 @@ This shows the full pipeline works: data, training, export, and predictions in t
 - Rainy days raise waits on weekends and holidays (the pool is indoor).
 - Weather has little effect on term-time weekdays.
 
-On held-out synthetic data the model's average error is 4.6 minutes, against 5.2 minutes for the staff table alone. That only measures how well it learned the simulation.
+On held-out synthetic data the model and the staff table are about equally accurate overall: both have an average error of 4.6 minutes. Most slots have no wait, and there the staff table's "0" is hard to beat. In the slots where staff expect a wait, the model does slightly better (8.5 minutes against 8.9). These figures only measure how well it learned the simulation; `ml/train.py` prints them on every run.
 
 ### Moving to real data
 
@@ -75,7 +75,8 @@ npm run build
 
 Rules applied:
 
-- School holidays, public holidays and teacher-only days use the **weekend** pattern.
+- School holidays, public holidays and teacher-only days are as busy as a **weekend**.
+- Opening hours change only on weekends and public holidays. A school-holiday or teacher-only weekday keeps weekday hours: the weekend slots cover 8am to 7pm, and the weekday slots cover the early morning and the adults-only evening.
 - Lifeguard-training dates close at 7pm.
 - A date in `closedDates` is closed all day, with the message you give it, e.g. `"2026-12-25": "Closed for Christmas Day"`.
 
@@ -132,6 +133,7 @@ Dates are entered by hand. The lists currently run to the end of 2027; lifeguard
 - **Full closures:** none are entered, not even Christmas Day.
 - **School-holiday edges:** the summer break dates are approximate, because schools set their own Term 1 start and Term 4 end.
 - **Classes on public holidays:** assumed to run.
+- **Public-holiday hours:** assumed to be weekend hours (8am–6:45pm).
 - **Weather effects:** see "The model is a demo" above.
 
 ## Not built yet

@@ -59,7 +59,7 @@ In order, top to bottom. Designed for phones first; works in light and dark mode
    - long: 45 min or more
 3. **Day picker.** Today plus the next 6 days. Selecting a day shows that day's full timeline. Days using the weekend pattern because of a holiday are marked.
 4. **Shortest wait today.** One line naming the best remaining slot.
-5. **How busy is it?** A collapsed section. Shows the usual range of people per slot and the capacity for that day. Uses the staff ranges, not the model.
+5. **How busy is it?** A collapsed section. A bar chart of the usual range of people per slot, with the capacity for that day marked. Uses the staff ranges, not the model.
 6. **Footer.** Opening hours for the selected day, and the notes: "Estimates only, not a live count" and "Predicted by a demo model trained on synthetic data".
 
 Times are always Auckland time (`Pacific/Auckland`), whatever the device is set to. "Now" refreshes every minute in the browser.
@@ -113,7 +113,8 @@ Each `lib/` module is a set of pure functions, except `weather.ts`, which does t
 
 Carried over from the staff notes and the handover:
 
-- Saturdays, Sundays, school holidays, public holidays and teacher-only days use the **weekend** pattern.
+- Saturdays, Sundays, school holidays, public holidays and teacher-only days use the **weekend** pattern for crowds and waits.
+- Opening hours follow the weekend only on Saturdays, Sundays and public holidays. A school-holiday or teacher-only weekday keeps weekday hours: weekday slots cover before 8am and from 7pm, weekend slots cover the hours between. _(Changed 1 October 2026.)_
 - Lifeguard-training Thursdays close at 7pm. Later slots and the 7pm class are dropped.
 - `CLOSED_DATES` closes a whole day, with a message.
 - Weekday hours 5:30am–9:45pm; weekend hours 8am–6:45pm (from the staff notes).
