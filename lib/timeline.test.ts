@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR } from "@/data";
 import { loadModel } from "./loadModel";
-import { bestRemaining, bestTimeLabel, buildDays, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
+import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
 
 // No model and no forecast: waits come from the staff table.
 const ctx: BuildContext = { model: null, forecast: {} };
@@ -203,5 +203,25 @@ describe("long-wait reasons", () => {
   it("gives no reasons on a closed day", () => {
     const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed for maintenance" } };
     expect(reasons("2026-10-17", { ...ctx, calendar })).toEqual([]);
+  });
+});
+
+describe("arrivalStatus", () => {
+  const saturday = buildDayTimeline("2026-10-17", ctx);
+
+  it("gives the wait and entry time for a chosen slot", () => {
+    expect(arrivalStatus(saturday, 900)).toMatchObject({
+      kind: "open", row: { start: 900 }, wait: { minutes: 60, source: "table" }, inBy: 960, pastClose: false,
+    });
+  });
+  it("flags a chosen slot whose wait runs past closing", () => {
+    const earlyClose = buildDayTimeline("2026-10-17", {
+      ...ctx, calendar: { ...CALENDAR, lifeguardTraining: ["2026-10-17"], lifeguardClose: "18:15" },
+    });
+    expect(arrivalStatus(earlyClose, 1080)).toMatchObject({ kind: "open", inBy: 1110, pastClose: true });
+  });
+  it("returns nothing for a time that is not a slot that day", () => {
+    expect(arrivalStatus(saturday, 330)).toBeNull();
+    expect(arrivalStatus(saturday, 905)).toBeNull();
   });
 });

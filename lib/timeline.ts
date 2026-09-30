@@ -181,3 +181,10 @@ export function bestRemaining(timeline: DayTimeline, nowMinutes: number): Timeli
 export function bestTimeLabel(row: TimelineRow, nowMinutes: number): string {
   return row.start <= nowMinutes ? "now" : row.label;
 }
+
+/** The estimate for arriving at the start of a chosen slot, or null if the day has no slot starting then. */
+export function arrivalStatus(timeline: DayTimeline, start: number): NowStatus | null {
+  const row = timeline.rows.find((candidate) => candidate.start === start);
+  if (!row) return null;
+  return { kind: "open", row, wait: row.wait, inBy: row.inBy, pastClose: row.pastClose };
+}
