@@ -1,0 +1,86 @@
+"""Train the wait-time model and export it as JSON for the web app.
+
+The web app evaluates the exported trees itself (lib/model.ts), so no Python
+runs in production.
+
+Usage: python ml/train.py
+"""
+
+import json
+from pathlib import Path
+
+import pandas as pd
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.metrics import mean_absolute_error
+
+from common import FEATURES
+
+ML_DIR = Path(__file__).resolve().parent
+CSV_PATH = ML_DIR / "data" / "synthetic_observations.csv"
+MODEL_DIR = ML_DIR / "model"
+
+TARGET = "wait_min"
+HOLDOUT_FROM = "2027-10-01"
+LEARNING_RATE = 0.08
+PARITY_SAMPLES = 50
+
+
+def export_tree(estimator) -> dict:
+    tree = estimator.tree_
+    return {
+        "feature": [int(f) for f in tree.feature],
+        "threshold": [float(t) for t in tree.threshold],
+        "left": [int(c) for c in tree.children_left],
+        "right": [int(c) for c in tree.children_right],
+        "value": [float(v) for v in tree.value[:, 0, 0]],
+    }
+
+
+def train(csv_path, out_dir, n_estimators: int = 150) -> dict:
+    frame = pd.read_csv(csv_path)
+    holdout_mask = frame["date"] >= HOLDOUT_FROM
+    train_rows, holdout_rows = frame[~holdout_mask], frame[holdout_mask]
+
+    model = GradientBoostingRegressor(
+        n_estimators=n_estimators, max_depth=3, learning_rate=LEARNING_RATE, random_state=42
+    )
+    model.fit(train_rows[FEATURES].to_numpy(), train_rows[TARGET].to_numpy())
+
+    holdout_predictions = model.predict(holdout_rows[FEATURES].to_numpy())
+    metrics = {
+        "maeModel": round(float(mean_absolute_error(holdout_rows[TARGET], holdout_predictions)), 3),
+        "maeStaffTable": round(float(mean_absolute_error(holdout_rows[TARGET], holdout_rows["staff_wait"])), 3),
+        "holdoutRows": int(len(holdout_rows)),
+    }
+
+    exported = {
+        "version": 1,
+        "features": FEATURES,
+        "baseScore": float(model.init_.constant_[0][0]),
+        "learningRate": LEARNING_RATE,
+        "trainedOn": "synthetic",
+        "metrics": metrics,
+        "trees": [export_tree(stage[0]) for stage in model.estimators_],
+    }
+
+    samples = holdout_rows.sample(n=PARITY_SAMPLES, random_state=42)
+    sample_features = samples[FEATURES].to_numpy()
+    parity = [
+        {"features": [float(x) for x in features], "prediction": float(prediction)}
+        for features, prediction in zip(sample_features, model.predict(sample_features))
+    ]
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "model.json").write_text(json.dumps(exported), encoding="utf-8", newline="\n")
+    (out_dir / "parity_samples.json").write_text(json.dumps(parity, indent=1), encoding="utf-8", newline="\n")
+    return exported
+
+
+if __name__ == "__main__":
+    result = train(CSV_PATH, MODEL_DIR)
+    metrics = result["metrics"]
+    print(f"Hold-out rows:         {metrics['holdoutRows']}")
+    print(f"MAE, model:            {metrics['maeModel']} min")
+    print(f"MAE, staff table only: {metrics['maeStaffTable']} min")
+    print(f"Wrote {len(result['trees'])} trees to {MODEL_DIR / 'model.json'}")
