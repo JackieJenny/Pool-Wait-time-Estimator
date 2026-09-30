@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { addDays, aucklandNow, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
+
+describe("aucklandNow", () => {
+  it("converts a UTC instant to Auckland date and minutes (NZDT)", () => {
+    expect(aucklandNow(new Date("2026-10-01T00:00:00Z"))).toEqual({ ymd: "2026-10-01", minutes: 780 });
+  });
+  it("is on standard time just before daylight saving starts", () => {
+    expect(aucklandNow(new Date("2026-09-26T13:30:00Z"))).toEqual({ ymd: "2026-09-27", minutes: 90 });
+  });
+  it("skips from 2am to 3am when daylight saving starts", () => {
+    expect(aucklandNow(new Date("2026-09-26T14:30:00Z"))).toEqual({ ymd: "2026-09-27", minutes: 210 });
+  });
+});
+
+describe("date helpers", () => {
+  it("gives the day of week with Monday as 0", () => {
+    expect(dowOf("2026-10-01")).toBe(3);
+    expect(dowOf("2026-10-04")).toBe(6);
+  });
+  it("adds days across a month end", () => {
+    expect(addDays("2026-10-31", 1)).toBe("2026-11-01");
+  });
+  it("parses HH:MM to minutes", () => {
+    expect(toMinutes("05:30")).toBe(330);
+  });
+  it("formats minutes as a 12-hour time", () => {
+    expect(formatTime(690)).toBe("11:30am");
+    expect(formatTime(480)).toBe("8am");
+    expect(formatTime(1305)).toBe("9:45pm");
+    expect(formatTime(720)).toBe("12pm");
+  });
+  it("labels days relative to today", () => {
+    expect(formatDayLabel("2026-10-01", "2026-10-01")).toBe("Today");
+    expect(formatDayLabel("2026-10-02", "2026-10-01")).toBe("Tomorrow");
+    expect(formatDayLabel("2026-10-03", "2026-10-01")).toBe("Sat 3 Oct");
+  });
+});

@@ -1,0 +1,63 @@
+// All pool times are Auckland times, whatever the device or server is set to.
+// Dates are handled as "YYYY-MM-DD" strings and times as minutes since midnight.
+
+const TIME_ZONE = "Pacific/Auckland";
+
+const partsFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function aucklandNow(date: Date): { ymd: string; minutes: number } {
+  const parts: Record<string, string> = {};
+  for (const part of partsFormat.formatToParts(date)) parts[part.type] = part.value;
+  return {
+    ymd: `${parts.year}-${parts.month}-${parts.day}`,
+    minutes: Number(parts.hour) * 60 + Number(parts.minute),
+  };
+}
+
+function toUtcDate(ymd: string): Date {
+  return new Date(`${ymd}T00:00:00Z`);
+}
+
+/** 0 = Monday .. 6 = Sunday */
+export function dowOf(ymd: string): number {
+  return (toUtcDate(ymd).getUTCDay() + 6) % 7;
+}
+
+export function addDays(ymd: string, n: number): string {
+  const date = toUtcDate(ymd);
+  date.setUTCDate(date.getUTCDate() + n);
+  return date.toISOString().slice(0, 10);
+}
+
+export function toMinutes(hhmm: string): number {
+  const [hours, minutes] = hhmm.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+/** 690 -> "11:30am", 480 -> "8am" */
+export function formatTime(minutes: number): string {
+  const hours24 = Math.floor(minutes / 60) % 24;
+  const mins = minutes % 60;
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  const suffix = hours24 < 12 ? "am" : "pm";
+  return mins === 0 ? `${hours12}${suffix}` : `${hours12}:${String(mins).padStart(2, "0")}${suffix}`;
+}
+
+/** "Today", "Tomorrow", or "Sat 3 Oct" */
+export function formatDayLabel(ymd: string, todayYmd: string): string {
+  if (ymd === todayYmd) return "Today";
+  if (ymd === addDays(todayYmd, 1)) return "Tomorrow";
+  const date = toUtcDate(ymd);
+  return `${WEEKDAYS[dowOf(ymd)]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+}
