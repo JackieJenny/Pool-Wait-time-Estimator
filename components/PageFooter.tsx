@@ -18,7 +18,10 @@ export function PageFooter({ timeline, modelActive }: { timeline: DayTimeline; m
           ))}
         </p>
       )}
-      <p>Estimates only, not a live count. Waits can be longer on hot or wet days.</p>
+      <p>
+        Estimates only, not a live count. They are based on a typical day and the weather forecast, so the wait on the
+        day may be shorter or longer.
+      </p>
       <p>
         {modelActive
           ? "Predicted by a demo model trained on synthetic data."

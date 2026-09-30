@@ -21,9 +21,14 @@ export interface DayInfo {
   holidayReason?: HolidayReason;
 }
 
+/** True on any day inside a school-holiday range, weekends included. */
+export function isSchoolHoliday(ymd: string, calendar: Calendar = CALENDAR): boolean {
+  return calendar.schoolHolidays.some(([start, end]) => ymd >= start && ymd <= end);
+}
+
 function holidayReasonFor(ymd: string, calendar: Calendar): HolidayReason | undefined {
   if (calendar.publicHolidays.includes(ymd)) return "public-holiday";
-  if (calendar.schoolHolidays.some(([start, end]) => ymd >= start && ymd <= end)) return "school-holiday";
+  if (isSchoolHoliday(ymd, calendar)) return "school-holiday";
   if (calendar.teacherOnlyDays.includes(ymd)) return "teacher-only";
   return undefined;
 }

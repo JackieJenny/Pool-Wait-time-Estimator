@@ -15,9 +15,12 @@ interface TimelineProps {
   nowMinutes: number | null;
   /** Marks the row under way: "Now", or "Demo time" in demo mode. */
   nowLabel: string;
+  /** Start of the chosen slot, if any. */
+  pickedStart: number | null;
+  onPick: (start: number) => void;
 }
 
-export function Timeline({ timeline, nowMinutes, nowLabel }: TimelineProps) {
+export function Timeline({ timeline, nowMinutes, nowLabel, pickedStart, onPick }: TimelineProps) {
   const { day } = timeline;
 
   if (day.closed) {
@@ -40,21 +43,31 @@ export function Timeline({ timeline, nowMinutes, nowLabel }: TimelineProps) {
         <ol className="overflow-hidden rounded-xl border border-line bg-surface">
           {rows.map((row) => {
             const isCurrent = nowMinutes !== null && nowMinutes >= row.start;
+            const isPicked = pickedStart === row.start;
             const notes = row.tags.map((tag) => TAG_LABELS[tag]);
             if (row.pastClose) notes.push("May not get in before close");
 
             return (
-              <li key={row.start} className="flex items-center gap-3 border-b border-line px-3 py-2.5 last:border-b-0">
-                <div className="w-16 shrink-0">
-                  <p className="font-medium tabular-nums">{row.label}</p>
-                  {isCurrent && <p className="text-xs font-semibold text-accent">{nowLabel}</p>}
-                </div>
-                <p
-                  className={`w-24 shrink-0 rounded-lg px-2 py-1 text-center text-sm font-semibold ${BAND_CLASSES[row.band]}`}
+              <li key={row.start} className="border-b border-line last:border-b-0">
+                <button
+                  type="button"
+                  aria-pressed={isPicked}
+                  onClick={() => onPick(row.start)}
+                  className={`flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left ${
+                    isPicked ? "bg-accent/10" : ""
+                  }`}
                 >
-                  {formatWait(row.wait)}
-                </p>
-                <p className="min-w-0 text-xs text-muted">{notes.join(" · ")}</p>
+                  <span className="block w-16 shrink-0">
+                    <span className="block font-medium tabular-nums">{row.label}</span>
+                    {isCurrent && <span className="block text-xs font-semibold text-accent">{nowLabel}</span>}
+                  </span>
+                  <span
+                    className={`block w-24 shrink-0 rounded-lg px-2 py-1 text-center text-sm font-semibold ${BAND_CLASSES[row.band]}`}
+                  >
+                    {formatWait(row.wait)}
+                  </span>
+                  <span className="block min-w-0 text-xs text-muted">{notes.join(" · ")}</span>
+                </button>
               </li>
             );
           })}

@@ -6,16 +6,16 @@ It is an **estimate, not a live count**. The page says so to visitors.
 
 ## What visitors see
 
-1. **If you arrive now:** the estimated wait and roughly when they would get in.
-2. **Wait times by time of day** for today and each of the next 6 days.
-3. **Shortest wait today.**
+1. **If you arrive now:** the estimated wait and roughly when they would get in. Tapping any time below switches this to "if you arrive at 3pm".
+2. **Wait times by time of day** for today and each of the next 6 days: a bar chart showing the shape of the day, then the list of times.
+3. **Shortest wait today**, and a yellow notice on days with long waits saying why: weekend, school holidays, public holiday, or hot or wet weather in the forecast.
 4. **How busy is it?** A collapsed section with the usual number of people. This is secondary; the wait is the focus.
 
 All times are Auckland time, whatever the visitor's device is set to.
 
 ### Demo view
 
-Add `?at=HH:MM` (24-hour) to the address to show today as if the visitor arrived at that time, for example `/?at=13:00` for 1pm. The page shows a "Demo view" banner while this is on. It is for demos when the pool is closed or quiet; visitors never see it unless they use that address.
+Add `?at=HH:MM` (24-hour) to the address to show today as if the visitor arrived at that time, for example `/?at=13:00` for 1pm. Add `date=YYYY-MM-DD` to show another day, for example `/?date=2026-10-14&at=17:00` for a term-time Wednesday at 5pm. The page shows a "Demo view" banner while this is on. It is for demos when the pool is closed or quiet; visitors never see it unless they use that address.
 
 ## Where a wait comes from
 

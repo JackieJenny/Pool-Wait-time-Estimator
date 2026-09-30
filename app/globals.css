@@ -17,6 +17,17 @@
   --band-medium-ink: #8a3a00;
   --band-long: #fbdcdc;
   --band-long-ink: #8f1d1d;
+
+  /* Bars in the day chart: stronger than the pill backgrounds, 3:1 or better against the surface. */
+  --bar-none: #2e9e5b;
+  --bar-short: #b8860b;
+  --bar-medium: #d96b1a;
+  --bar-long: #cf3a3a;
+
+  /* Yellow notice explaining long waits. */
+  --notice: #fff1b8;
+  --notice-ink: #4f3a00;
+  --notice-line: #d9ac2b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +47,15 @@
     --band-medium-ink: #ffbe85;
     --band-long: #4a1717;
     --band-long-ink: #ffb0b0;
+
+    --bar-none: #4cc27a;
+    --bar-short: #e2b93b;
+    --bar-medium: #f0904a;
+    --bar-long: #f06a6a;
+
+    --notice: #3d3005;
+    --notice-ink: #fae28c;
+    --notice-line: #94741a;
   }
 }
 
@@ -54,6 +74,13 @@
   --color-band-medium-ink: var(--band-medium-ink);
   --color-band-long: var(--band-long);
   --color-band-long-ink: var(--band-long-ink);
+  --color-bar-none: var(--bar-none);
+  --color-bar-short: var(--bar-short);
+  --color-bar-medium: var(--bar-medium);
+  --color-bar-long: var(--bar-long);
+  --color-notice: var(--notice);
+  --color-notice-ink: var(--notice-ink);
+  --color-notice-line: var(--notice-line);
   --font-sans: var(--font-geist-sans);
 }
 

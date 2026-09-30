@@ -18,13 +18,19 @@ const SOURCE_LABELS: Record<WaitSource, string> = {
 interface NowCardProps {
   /** null until the browser clock is known. */
   status: NowStatus | null;
-  /** "now", or "at 1pm" in demo mode. */
+  /** "now", "at 3pm" or "on Sat 3 Oct at 3pm". */
   arrivalLabel: string;
+  /** Set when the card shows a chosen time; the card then offers a way back. */
+  reset: { label: string; onReset: () => void } | null;
 }
 
-export function NowCard({ status, arrivalLabel }: NowCardProps) {
+export function NowCard({ status, arrivalLabel, reset }: NowCardProps) {
   return (
-    <section aria-labelledby="now-heading" className="rounded-2xl border border-line bg-surface p-5">
+    <section
+      id="now-card"
+      aria-labelledby="now-heading"
+      className="scroll-mt-4 rounded-2xl border border-line bg-surface p-5"
+    >
       <h2 id="now-heading" className="text-sm font-medium text-muted">
         Estimated wait if you arrive {arrivalLabel}
       </h2>
@@ -49,6 +55,15 @@ export function NowCard({ status, arrivalLabel }: NowCardProps) {
           </>
         )}
       </div>
+      {reset && (
+        <button
+          type="button"
+          onClick={reset.onReset}
+          className="mt-3 cursor-pointer rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-accent"
+        >
+          {reset.label}
+        </button>
+      )}
     </section>
   );
 }
