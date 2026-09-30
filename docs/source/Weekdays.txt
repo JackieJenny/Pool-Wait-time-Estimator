@@ -1,0 +1,89 @@
+1 lifeguard can supervise 40
+2: 80
+3: 120
+4: ~150
+if customers exceed lifeguard limit capacity is reached.
+
+
+Weekdays
+AM
+5:30: 0-30 people 
+7:00: 30-40 people 
+8:00: 40-80 people 
+9:00: 40-80 people 
+10:00: 40-120 people 
+11:00: 40-100 people 
+12:00: 40-80 people 
+PM
+1:00: 40-60 people 
+2:00: 40-60 people 
+3:00: 40-80 people 
+4:00: 80-120 people (Note 4-6 weekday period may sometimes reach capacity) (rock wallopen) (~5min wait)
+5:00: 80-120 people 3-4guard (~5min wait)
+6:00: 80-120 people (Rock wall closed)  (~5min wait)
+7:00(Note adults 18+ only): 0-40 people 
+8: same
+9: same
+9:45: Close
+
+Weekends
+AM
+8:00: 80-100 people
+9:00: 100-140 people (capacity sometimes can start from here) (~10min wait)
+10:00: 120-140 people (Capacity likely started) (~15min wait)
+11:00: 140-160 people (Definitely at capacity) (rockwall opens) (~45min wait)
+12:00: 140-160 people (1hour+ wait)
+PM
+1:00: 100-120 people (45min+ wait)
+2:00: 100-120 (45min+ wait)
+3:00: 120-140 (~1hour wait)
+4:00: 120-140 (Rock wall closes)(~1hour wait)
+5:00: 100-120 (~45min wait)
+6:00 40-100 (~30min wait)
+6:45: Close
+
+Treat everyday of the school holidays and holiday days and teacher only days as a weekend day
+
+
+
+
+
+Monday to Friday
+
+Leisure Pool
+All ages, 5.30am-7pm
+17 years and over, 7pm-9.30pm
+
+Programmes Pool
+All ages, 5.30am-3.15pm
+17 years and over, 7.30pm-9.30pm
+
+Spa and Sauna, 5.30am-9.30pm
+
+Toddler Pool, 5.30am-7pm
+
+Saturday and Sunday
+
+Leisure Pool, 8am-7pm
+Toddler Pool, 8am-7pm
+Spa and Sauna, 8am-7pm
+Programmes Pool, 12.45pm-7pm
+
+Programmes (Lap) Pool closes for Learn To Swim Lessons – check under Pools and Water Play for availability.
+
+The pool facilities (including the sauna and spa) will close early at 7pm on the following dates for Lifeguard Training:
+
+2026:
+
+Thursday 15 January
+Thursday 12 February
+Thursday 12 March
+Thursday 16 April
+Thursday 14 May
+Thursday 11 June
+Thursday 16 July
+Thursday 13 August
+Thursday 10 September
+Thursday 15 October
+Thursday 12 November
+Thursday 10 December
