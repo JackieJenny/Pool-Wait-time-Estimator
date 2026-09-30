@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import rawModel from "@/ml/model/model.json";
 import samples from "@/ml/model/parity_samples.json";
 import { getDayInfo } from "./dayType";
-import { buildFeatures, FEATURES, loadModel, parseModel, predict } from "./model";
+import { loadModel } from "./loadModel";
+import { buildFeatures, FEATURES, parseModel, predict } from "./model";
 
 describe("predict", () => {
   it("matches the Python predictions for every parity sample", () => {

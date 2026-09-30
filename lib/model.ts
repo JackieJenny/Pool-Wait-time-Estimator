@@ -1,7 +1,6 @@
 // Evaluates the gradient-boosted trees exported by ml/train.py.
 // No Python runs in production: the model is a JSON file of trees.
 
-import modelJson from "@/ml/model/model.json";
 import { dowOf } from "./time";
 import type { DayInfo } from "./dayType";
 import type { Weather } from "./weather";
@@ -87,8 +86,4 @@ export function buildFeatures(day: DayInfo, slotStartMinutes: number, weather: W
     weather.tempC,
     weather.rainMm,
   ];
-}
-
-export function loadModel(): ModelFile | null {
-  return parseModel(modelJson);
 }

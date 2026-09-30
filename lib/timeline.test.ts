@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { CALENDAR } from "@/data";
+import { loadModel } from "./loadModel";
+import { bestRemaining, buildDays, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
+
+// No model and no forecast: waits come from the staff table.
+const ctx: BuildContext = { model: null, forecast: {} };
+
+describe("buildDayTimeline", () => {
+  const tuesday = buildDayTimeline("2026-10-13", ctx); // term-time Tuesday
+
+  it("has a row for every weekday slot", () => {
+    expect(tuesday.rows).toHaveLength(16);
+    expect(tuesday.rows[0]).toMatchObject({ start: 330, end: 420, label: "5:30am" });
+    expect(tuesday.rows.at(-1)).toMatchObject({ start: 1260, end: 1305 });
+  });
+  it("tags adults-only, rock wall and class rows", () => {
+    expect(tuesday.rows.find((row) => row.start === 1140)!.tags).toEqual(["adults", "class"]);
+    expect(tuesday.rows.find((row) => row.start === 480)!.tags).toEqual(["class"]);
+    expect(tuesday.rows.find((row) => row.start === 960)!.tags).toEqual(["rock"]);
+    expect(tuesday.rows.find((row) => row.start === 600)!.tags).toEqual([]);
+  });
+  it("carries the staff people range for the busy section", () => {
+    expect(tuesday.rows.find((row) => row.start === 960)!.people).toEqual({ low: 80, high: 120 });
+  });
+  it("lists the day's classes", () => {
+    expect(tuesday.classes).toEqual([
+      { name: "AquaENERGY (Deep)", start: 510, end: 555 },
+      { name: "AquaENERGY (Deep)", start: 1140, end: 1200 },
+    ]);
+  });
+  it("drops slots and classes after an early close", () => {
+    const training = buildDayTimeline("2026-10-15", ctx);
+    expect(training.rows.at(-1)).toMatchObject({ start: 1080, end: 1140 });
+    expect(training.classes).toHaveLength(1);
+  });
+  it("has no classes on a Saturday", () => {
+    expect(buildDayTimeline("2026-10-17", ctx).classes).toEqual([]);
+  });
+  it("flags rows whose wait runs past closing", () => {
+    const saturday = buildDayTimeline("2026-10-17", ctx);
+    expect(saturday.rows.find((row) => row.start === 1020)).toMatchObject({ inBy: 1065, pastClose: false });
+    // Closing at 6:15pm: the 6pm slot's 30 min wait runs past close.
+    const lateWait = buildDayTimeline("2026-10-17", { ...ctx, calendar: { ...CALENDAR, lifeguardTraining: ["2026-10-17"], lifeguardClose: "18:15" } });
+    expect(lateWait.rows.at(-1)).toMatchObject({ start: 1080, end: 1095, inBy: 1110, pastClose: true });
+  });
+  it("has no rows on a closed day", () => {
+    const closed = buildDayTimeline("2026-12-25", { ...ctx, calendar: { ...CALENDAR, closedDates: { "2026-12-25": "Closed for Christmas Day" } } });
+    expect(closed.rows).toEqual([]);
+    expect(closed.classes).toEqual([]);
+  });
+  it("uses the model for every row when one is loaded", () => {
+    const model = loadModel();
+    const saturday = buildDayTimeline("2026-10-17", { model, forecast: {} });
+    for (const row of saturday.rows) {
+      expect(row.wait.source).toBe("model");
+      expect(row.wait.minutes % 5).toBe(0);
+      expect(row.wait.minutes).toBeGreaterThanOrEqual(0);
+      expect(row.wait.minutes).toBeLessThanOrEqual(180);
+    }
+    // The model should broadly agree with staff: midday Saturday is a long wait, 8am is not.
+    expect(saturday.rows.find((row) => row.start === 720)!.band).toBe("long");
+    expect(saturday.rows.find((row) => row.start === 480)!.wait.minutes).toBeLessThanOrEqual(10);
+  });
+  it("predicts a longer wait on a hot wet Saturday than a mild dry one", () => {
+    const model = loadModel();
+    const hot: BuildContext = { model, forecast: { "2026-10-17T12": { tempC: 29, rainMm: 2 } } };
+    const mild: BuildContext = { model, forecast: { "2026-10-17T12": { tempC: 16, rainMm: 0 } } };
+    const waitAtNoon = (context: BuildContext) =>
+      buildDayTimeline("2026-10-17", context).rows.find((row) => row.start === 720)!.wait.minutes;
+    expect(waitAtNoon(hot)).toBeGreaterThan(waitAtNoon(mild));
+  });
+});
+
+describe("currentStatus", () => {
+  const days = buildDays("2026-10-16", 8, ctx); // Friday to the next Friday
+
+  it("builds the requested number of days", () => {
+    expect(days.map((day) => day.day.ymd)).toEqual([
+      "2026-10-16", "2026-10-17", "2026-10-18", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23",
+    ]);
+  });
+  it("gives the wait and entry time when open", () => {
+    expect(currentStatus(days, "2026-10-17", 690)).toMatchObject({ kind: "open", inBy: 735, pastClose: false });
+  });
+  it("warns when the wait runs past closing", () => {
+    expect(currentStatus(days, "2026-10-17", 1110)).toMatchObject({ kind: "open", inBy: 1140, pastClose: true });
+  });
+  it("says when the pool opens if it is before opening", () => {
+    expect(currentStatus(days, "2026-10-17", 420)).toEqual({ kind: "closed", message: "Closed. Opens 8am." });
+  });
+  it("points to tomorrow after closing", () => {
+    expect(currentStatus(days, "2026-10-17", 1140)).toEqual({ kind: "closed", message: "Closed. Opens 8am tomorrow." });
+    expect(currentStatus(days, "2026-10-16", 1320)).toEqual({ kind: "closed", message: "Closed. Opens 8am tomorrow." });
+    expect(currentStatus(days, "2026-10-18", 1200)).toEqual({ kind: "closed", message: "Closed. Opens 5:30am tomorrow." });
+  });
+  it("uses a live staff override for the current wait", () => {
+    const live = { minutes: 20, untilIso: "2026-10-17T00:00:00Z" };
+    expect(currentStatus(days, "2026-10-17", 690, live)).toMatchObject({
+      kind: "open", wait: { minutes: 20, source: "live" }, inBy: 710,
+    });
+  });
+  it("shows the closure message on a closed day", () => {
+    const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed for maintenance" } };
+    const withClosure = buildDays("2026-10-16", 8, { ...ctx, calendar });
+    expect(currentStatus(withClosure, "2026-10-17", 690)).toEqual({ kind: "closed", message: "Closed for maintenance" });
+    // Friday night skips the closed Saturday.
+    expect(currentStatus(withClosure, "2026-10-16", 1320)).toEqual({ kind: "closed", message: "Closed. Opens 8am Sun 18 Oct." });
+  });
+  it("copes with a date outside the built days", () => {
+    expect(currentStatus(days, "2026-11-30", 690)).toEqual({ kind: "closed", message: "Closed." });
+  });
+});
+
+describe("visibleDays", () => {
+  const days = buildDays("2026-10-16", 8, ctx);
+
+  it("starts from today even when the page was built yesterday", () => {
+    const visible = visibleDays(days, "2026-10-17");
+    expect(visible[0].day.ymd).toBe("2026-10-17");
+    expect(visible).toHaveLength(7);
+  });
+  it("shows seven days when the page is fresh", () => {
+    expect(visibleDays(days, "2026-10-16")).toHaveLength(7);
+  });
+});
+
+describe("bestRemaining", () => {
+  const saturday = buildDays("2026-10-16", 8, ctx)[1];
+
+  it("picks the shortest wait still to come", () => {
+    expect(bestRemaining(saturday, 720)!.start).toBe(1080); // 6pm, 30 min
+  });
+  it("prefers the earliest slot on a tie", () => {
+    expect(bestRemaining(saturday, 420)!.start).toBe(480); // 8am, no wait
+  });
+  it("returns nothing when no remaining slot gets in before close", () => {
+    expect(bestRemaining(saturday, 1115)).toBeNull();
+  });
+});
