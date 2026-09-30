@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { aucklandNow, formatDayLabel, formatTime } from "@/lib/time";
+import { aucklandNow, dayParts, formatDayLabel, formatTime } from "@/lib/time";
 import { bestRemaining, bestTimeLabel, currentStatus, visibleDays, type DayTimeline } from "@/lib/timeline";
 import { formatWait, type LiveOverride } from "@/lib/waitSources";
 import { BusySection } from "./BusySection";
@@ -32,14 +32,17 @@ interface WaitBoardProps {
   modelActive: boolean;
   /** Demo mode: pretend it is this time today (minutes since midnight). Set with ?at=13:00 in the address. */
   demoMinutes: number | null;
+  /** Demo mode: pretend today is this date. Set with ?date=2026-10-14 in the address. */
+  demoYmd: string | null;
 }
 
-export function WaitBoard({ days, live, modelActive, demoMinutes }: WaitBoardProps) {
+export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd }: WaitBoardProps) {
   const minuteStamp = useSyncExternalStore(subscribeToClock, getMinuteStamp, getServerMinuteStamp);
   const realClock = minuteStamp === null ? null : aucklandNow(new Date(minuteStamp * 60_000));
-  const isDemo = demoMinutes !== null;
-  const clock = realClock && isDemo ? { ymd: realClock.ymd, minutes: demoMinutes } : realClock;
-  const arrivalLabel = isDemo ? `at ${formatTime(demoMinutes)}` : "now";
+  const isDemo = demoMinutes !== null || demoYmd !== null;
+  const clock = realClock && { ymd: demoYmd ?? realClock.ymd, minutes: demoMinutes ?? realClock.minutes };
+  const arrivalLabel = demoMinutes !== null ? `at ${formatTime(demoMinutes)}` : "now";
+  const demoDayLabel = demoYmd ? `${dayParts(demoYmd).weekday} ${dayParts(demoYmd).date}` : "today";
   const [pickedYmd, setPickedYmd] = useState<string | null>(null);
 
   // The page may have been open since yesterday, so "today" comes from the clock, not from days[0].
@@ -69,7 +72,7 @@ export function WaitBoard({ days, live, modelActive, demoMinutes }: WaitBoardPro
 
       {isDemo && (
         <p className="rounded-xl border border-accent px-3 py-2 text-sm">
-          <span className="font-semibold">Demo view.</span> Showing today as if you arrived {arrivalLabel}.{" "}
+          <span className="font-semibold">Demo view.</span> Showing {demoDayLabel} as if you arrived {arrivalLabel}.{" "}
           <Link href="/" className="font-medium text-accent underline">
             Show the live time
           </Link>

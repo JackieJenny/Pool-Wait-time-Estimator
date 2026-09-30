@@ -55,6 +55,14 @@ export function parseDemoTime(value: unknown): number | null {
   return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
 }
 
+/** Demo mode: returns the date if it is a real "YYYY-MM-DD" date, otherwise null. */
+export function parseDemoDate(value: unknown): string | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = toUtcDate(value);
+  // An impossible date such as 2026-02-30 either fails to parse or rolls over to another day.
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
+}
+
 /** 690 -> "11:30am", 480 -> "8am" */
 export function formatTime(minutes: number): string {
   const hours24 = Math.floor(minutes / 60) % 24;

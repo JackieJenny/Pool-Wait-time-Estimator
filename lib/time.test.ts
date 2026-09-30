@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, aucklandNow, dayParts, dowOf, formatDayLabel, formatTime, parseDemoTime, toMinutes } from "./time";
+import { addDays, aucklandNow, dayParts, dowOf, formatDayLabel, formatTime, parseDemoDate, parseDemoTime, toMinutes } from "./time";
 
 describe("aucklandNow", () => {
   it("converts a UTC instant to Auckland date and minutes (NZDT)", () => {
@@ -54,5 +54,20 @@ describe("parseDemoTime", () => {
     expect(parseDemoTime("25:00")).toBeNull();
     expect(parseDemoTime("13:75")).toBeNull();
     expect(parseDemoTime(["13:00", "14:00"])).toBeNull();
+  });
+});
+
+describe("parseDemoDate", () => {
+  it("accepts a real YYYY-MM-DD date", () => {
+    expect(parseDemoDate("2026-10-14")).toBe("2026-10-14");
+    expect(parseDemoDate("2028-02-29")).toBe("2028-02-29");
+  });
+  it("ignores anything that is not a real date", () => {
+    expect(parseDemoDate(undefined)).toBeNull();
+    expect(parseDemoDate("")).toBeNull();
+    expect(parseDemoDate("14/10/2026")).toBeNull();
+    expect(parseDemoDate("2026-13-01")).toBeNull();
+    expect(parseDemoDate("2026-02-30")).toBeNull();
+    expect(parseDemoDate(["2026-10-14"])).toBeNull();
   });
 });
