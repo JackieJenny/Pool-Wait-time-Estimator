@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { aucklandNow, formatDayLabel } from "@/lib/time";
-import { bestRemaining, currentStatus, visibleDays, type DayTimeline } from "@/lib/timeline";
+import { bestRemaining, bestTimeLabel, currentStatus, visibleDays, type DayTimeline } from "@/lib/timeline";
 import { formatWait, type LiveOverride } from "@/lib/waitSources";
 import { BusySection } from "./BusySection";
 import { DayPicker } from "./DayPicker";
@@ -36,7 +36,7 @@ export function WaitBoard({ days, live, modelActive }: WaitBoardProps) {
   const clock = minuteStamp === null ? null : aucklandNow(new Date(minuteStamp * 60_000));
   const [pickedYmd, setPickedYmd] = useState<string | null>(null);
 
-  // The page can be up to an hour old, so "today" comes from the clock, not from days[0].
+  // The page may have been open since yesterday, so "today" comes from the clock, not from days[0].
   const todayYmd = clock?.ymd ?? days[0].day.ymd;
   const visible = visibleDays(days, todayYmd);
   const selected = visible.find((timeline) => timeline.day.ymd === pickedYmd) ?? visible[0];
@@ -73,9 +73,10 @@ export function WaitBoard({ days, live, modelActive }: WaitBoardProps) {
           {selected.day.holidayReason && (
             <p className="text-sm text-muted">{HOLIDAY_NOTES[selected.day.holidayReason]}</p>
           )}
-          {best && (
+          {best && clock && (
             <p className="mt-1 text-sm">
-              <span className="font-medium">Shortest wait today:</span> {best.label}, {formatWait(best.wait).toLowerCase()}
+              <span className="font-medium">Shortest wait today:</span> {bestTimeLabel(best, clock.minutes)},{" "}
+              {formatWait(best.wait).toLowerCase()}
             </p>
           )}
         </div>

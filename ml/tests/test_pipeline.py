@@ -1,6 +1,7 @@
 import json
 from datetime import date
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -29,6 +30,8 @@ def trained(full_data, tmp_path_factory):
 
 
 def walk(model, features):
+    # Same rule as lib/model.ts: inputs are compared as float32, like scikit-learn.
+    features = np.asarray(features, dtype=np.float32)
     total = 0.0
     for tree in model["trees"]:
         node = 0
@@ -102,8 +105,26 @@ def test_train_writes_valid_model(trained):
     assert set(model["metrics"]) == {"maeModel", "maeStaffTable", "holdoutRows"}
     assert model["metrics"]["holdoutRows"] > 0
     samples = json.loads((trained / "parity_samples.json").read_text())
-    assert len(samples) == 50
+    assert len(samples) >= 50
     assert all(len(sample["features"]) == 6 for sample in samples)
+
+
+def test_parity_samples_sit_on_split_boundaries(trained):
+    # sklearn compares inputs as float32. Samples right on a split are the ones
+    # where a float64 walk would go the other way, so the export must include them.
+    model = json.loads((trained / "model.json").read_text())
+    samples = json.loads((trained / "parity_samples.json").read_text())
+    temp_index = FEATURES.index("temp_c")
+    thresholds = [
+        threshold
+        for tree in model["trees"]
+        for feature, threshold in zip(tree["feature"], tree["threshold"])
+        if feature == temp_index
+    ]
+    sample_temps = {sample["features"][temp_index] for sample in samples}
+    assert thresholds
+    for threshold in thresholds:
+        assert round(threshold, 1) in sample_temps
 
 
 def test_exported_trees_reproduce_sklearn(trained):

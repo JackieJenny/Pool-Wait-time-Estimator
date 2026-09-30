@@ -66,11 +66,13 @@ export function parseModel(json: unknown): ModelFile | null {
 
 /** Predicted wait in minutes, before clamping and rounding. */
 export function predict(model: ModelFile, features: number[]): number {
+  // scikit-learn compares inputs as 32-bit floats, so do the same or splits near a value like 28.8 go the other way.
+  const inputs = features.map(Math.fround);
   let total = 0;
   for (const tree of model.trees) {
     let node = 0;
     while (tree.left[node] !== -1) {
-      node = features[tree.feature[node]] <= tree.threshold[node] ? tree.left[node] : tree.right[node];
+      node = inputs[tree.feature[node]] <= tree.threshold[node] ? tree.left[node] : tree.right[node];
     }
     total += tree.value[node];
   }

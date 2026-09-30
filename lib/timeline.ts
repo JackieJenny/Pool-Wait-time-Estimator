@@ -98,7 +98,7 @@ export function buildDays(startYmd: string, count: number, ctx: BuildContext): D
   return Array.from({ length: count }, (_, index) => buildDayTimeline(addDays(startYmd, index), ctx));
 }
 
-/** Today first, up to 7 days. The server page may be up to an hour old, so never rely on array position. */
+/** Today first, up to 7 days. The visitor may keep the page open past midnight, so never rely on array position. */
 export function visibleDays(days: DayTimeline[], todayYmd: string): DayTimeline[] {
   return days.filter((timeline) => timeline.day.ymd >= todayYmd).slice(0, 7);
 }
@@ -143,4 +143,9 @@ export function bestRemaining(timeline: DayTimeline, nowMinutes: number): Timeli
     if (!best || row.wait.minutes < best.wait.minutes) best = row;
   }
   return best;
+}
+
+/** "now" when the best slot is already under way, so the page never points at a time that has passed. */
+export function bestTimeLabel(row: TimelineRow, nowMinutes: number): string {
+  return row.start <= nowMinutes ? "now" : row.label;
 }

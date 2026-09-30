@@ -9,10 +9,12 @@ describe("predict", () => {
   it("matches the Python predictions for every parity sample", () => {
     const model = loadModel();
     expect(model).not.toBeNull();
-    expect(samples).toHaveLength(50);
-    for (const sample of samples) {
-      expect(Math.abs(predict(model!, sample.features) - sample.prediction)).toBeLessThan(0.01);
-    }
+    // 50 hold-out rows plus rows that sit right on a split, where float32 and float64 comparisons differ.
+    expect(samples.length).toBeGreaterThan(50);
+    const mismatches = samples.filter(
+      (sample) => Math.abs(predict(model!, sample.features) - sample.prediction) >= 0.01,
+    );
+    expect(mismatches).toEqual([]);
   });
 });
 

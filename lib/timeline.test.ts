@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR } from "@/data";
 import { loadModel } from "./loadModel";
-import { bestRemaining, buildDays, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
+import { bestRemaining, bestTimeLabel, buildDays, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
 
 // No model and no forecast: waits come from the staff table.
 const ctx: BuildContext = { model: null, forecast: {} };
@@ -136,5 +136,18 @@ describe("bestRemaining", () => {
   });
   it("returns nothing when no remaining slot gets in before close", () => {
     expect(bestRemaining(saturday, 1115)).toBeNull();
+  });
+});
+
+describe("bestTimeLabel", () => {
+  it("says now when the best slot is the one already under way", () => {
+    const tuesday = buildDayTimeline("2026-10-13", ctx);
+    const best = bestRemaining(tuesday, 580)!; // 9:40am, every remaining slot has no wait
+    expect(best.start).toBe(540);
+    expect(bestTimeLabel(best, 580)).toBe("now");
+  });
+  it("gives the slot time when the best slot is still to come", () => {
+    const saturday = buildDayTimeline("2026-10-17", ctx);
+    expect(bestTimeLabel(bestRemaining(saturday, 720)!, 720)).toBe("6pm");
   });
 });

@@ -21,7 +21,7 @@ Each wait is resolved in this order:
 |---|---|---|
 | 1 | **Live:** a wait entered by staff for right now | Not built yet. `getLiveOverride()` in `lib/waitSources.ts` is the place it plugs in. |
 | 2 | **Model:** a machine learning prediction | Working, trained on synthetic data (see below). |
-| 3 | **Staff table:** the estimates in `data/schedule.json` | Fallback if the model file is missing or invalid. |
+| 3 | **Staff table:** the estimates in `data/schedule.json` | Fallback if the model file fails validation. |
 
 ## The model is a demo
 
@@ -104,7 +104,7 @@ ml/                 Synthetic data generator and model training (Python, scikit-
 docs/               Staff source notes, design spec and implementation plan
 ```
 
-The page is rebuilt at most once an hour. Weather comes from the free Open-Meteo forecast; if it is unavailable, typical seasonal values are used.
+The page is rendered fresh on each visit. Weather comes from the free Open-Meteo forecast, cached for an hour; if it is unavailable, typical seasonal values are used.
 
 ## Deploying
 

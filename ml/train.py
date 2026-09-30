@@ -9,6 +9,7 @@ Usage: python ml/train.py
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error
@@ -34,6 +35,36 @@ def export_tree(estimator) -> dict:
         "right": [int(c) for c in tree.children_right],
         "value": [float(v) for v in tree.value[:, 0, 0]],
     }
+
+
+def boundary_rows(model) -> np.ndarray:
+    """Inputs whose temperature or rain sits right on a split.
+
+    sklearn compares inputs as float32, so these are the inputs where a walk
+    that compares float64 values would take the other branch. Including them
+    in the parity samples makes the web app's tests catch that.
+    """
+    temp_index, rain_index = FEATURES.index("temp_c"), FEATURES.index("rain_mm")
+    values = {temp_index: set(), rain_index: set()}
+    for stage in model.estimators_:
+        tree = stage[0].tree_
+        for feature, threshold in zip(tree.feature, tree.threshold):
+            if feature in values:
+                centre = round(float(threshold), 1)
+                values[feature].update(round(centre + step, 1) for step in (-0.1, 0.0, 0.1))
+
+    # A busy weekend day at three times, so most branches of the trees are reached.
+    bases = [[5.0, hour, 1.0, 0.0, 20.0, 0.0] for hour in (9.0, 12.0, 15.0)]
+    rows = []
+    for index in (temp_index, rain_index):
+        for value in sorted(values[index]):
+            if value < 0:
+                continue
+            for base in bases:
+                row = list(base)
+                row[index] = value
+                rows.append(row)
+    return np.array(rows, dtype=float).reshape(-1, len(FEATURES))
 
 
 def train(csv_path, out_dir, n_estimators: int = 150) -> dict:
@@ -64,7 +95,7 @@ def train(csv_path, out_dir, n_estimators: int = 150) -> dict:
     }
 
     samples = holdout_rows.sample(n=PARITY_SAMPLES, random_state=42)
-    sample_features = samples[FEATURES].to_numpy()
+    sample_features = np.vstack([samples[FEATURES].to_numpy(), boundary_rows(model)])
     parity = [
         {"features": [float(x) for x in features], "prediction": float(prediction)}
         for features, prediction in zip(sample_features, model.predict(sample_features))
