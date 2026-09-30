@@ -44,6 +44,16 @@ describe("buildDayTimeline", () => {
     const lateWait = buildDayTimeline("2026-10-17", { ...ctx, calendar: { ...CALENDAR, lifeguardTraining: ["2026-10-17"], lifeguardClose: "18:15" } });
     expect(lateWait.rows.at(-1)).toMatchObject({ start: 1080, end: 1095, inBy: 1110, pastClose: true });
   });
+  it("runs weekday hours with weekend daytime waits in the school holidays", () => {
+    const holiday = buildDayTimeline("2026-10-01", ctx); // Thursday in the school holidays
+    expect(holiday.rows).toHaveLength(16);
+    expect(holiday.rows[0]).toMatchObject({ start: 330, label: "5:30am", wait: { minutes: 0 } });
+    expect(holiday.rows.find((row) => row.start === 720)!.wait.minutes).toBe(60);
+    expect(holiday.rows.find((row) => row.start === 1080)).toMatchObject({ end: 1140, wait: { minutes: 30 } });
+    expect(holiday.rows.find((row) => row.start === 1140)!.tags).toEqual(["adults", "class"]);
+    expect(holiday.rows.at(-1)).toMatchObject({ start: 1260, end: 1305 });
+    expect(holiday.classes).toHaveLength(2);
+  });
   it("has no rows on a closed day", () => {
     const closed = buildDayTimeline("2026-12-25", { ...ctx, calendar: { ...CALENDAR, closedDates: { "2026-12-25": "Closed for Christmas Day" } } });
     expect(closed.rows).toEqual([]);

@@ -46,17 +46,24 @@ def test_day_info_matches_web_rules():
     config = load_config()
     weekday = day_info(date(2026, 10, 14), config)
     assert (weekday["pattern"], weekday["open"], weekday["close"], weekday["early_close"]) == ("weekday", 330, 1305, False)
+    # School holidays: weekend crowds, weekday hours.
     holiday = day_info(date(2026, 10, 1), config)
-    assert (holiday["pattern"], holiday["close"]) == ("weekend", 1125)
+    assert (holiday["pattern"], holiday["open"], holiday["close"]) == ("weekend", 330, 1305)
+    assert [slot["start"] for slot in holiday["slots"]] == [
+        "05:30", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00",
+        "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00",
+    ]
+    assert holiday["slots"][6]["wait"] == 60 and holiday["slots"][13].get("adults") is True
     saturday = day_info(date(2026, 10, 17), config)
     assert (saturday["pattern"], saturday["open"]) == ("weekend", 480)
     labour_day = day_info(date(2026, 10, 26), config)
-    assert labour_day["pattern"] == "weekend"
+    assert (labour_day["pattern"], labour_day["open"], labour_day["close"]) == ("weekend", 480, 1125)
+    assert len(labour_day["slots"]) == 11
     training = day_info(date(2026, 10, 15), config)
     assert (training["pattern"], training["close"], training["early_close"]) == ("weekday", 1140, True)
-    # Training on a school-holiday Thursday keeps the earlier weekend close.
+    # Training on a school-holiday Thursday still closes at 7pm, because holiday weekdays keep weekday hours.
     holiday_training = day_info(date(2026, 1, 15), config)
-    assert (holiday_training["pattern"], holiday_training["close"], holiday_training["early_close"]) == ("weekend", 1125, False)
+    assert (holiday_training["pattern"], holiday_training["close"], holiday_training["early_close"]) == ("weekend", 1140, True)
 
 
 def test_generator_rows_are_valid():
@@ -68,6 +75,9 @@ def test_generator_rows_are_valid():
     assert df[df.date == "2026-10-14"].hour.min() == 5.5  # weekday opens at 5:30
     assert len(df[df.date == "2026-10-14"]) == 16
     assert len(df[df.date == "2026-10-17"]) == 11
+    holiday = df[df.date == "2026-10-01"]  # school-holiday Thursday: weekday hours
+    assert (holiday.hour.min(), holiday.hour.max(), len(holiday)) == (5.5, 21.0, 16)
+    assert set(holiday.weekend_pattern) == {1}
     assert set(df.weekend_pattern.unique()) == {0, 1}
 
 
@@ -102,7 +112,9 @@ def test_train_writes_valid_model(trained):
     for tree in model["trees"]:
         sizes = {len(tree[key]) for key in ("feature", "threshold", "left", "right", "value")}
         assert len(sizes) == 1
-    assert set(model["metrics"]) == {"maeModel", "maeStaffTable", "holdoutRows"}
+    assert set(model["metrics"]) == {
+        "maeModel", "maeStaffTable", "maeModelWaitSlots", "maeStaffTableWaitSlots", "holdoutRows",
+    }
     assert model["metrics"]["holdoutRows"] > 0
     samples = json.loads((trained / "parity_samples.json").read_text())
     assert len(samples) >= 50

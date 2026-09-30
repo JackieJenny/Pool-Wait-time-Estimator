@@ -78,9 +78,18 @@ def train(csv_path, out_dir, n_estimators: int = 150) -> dict:
     model.fit(train_rows[FEATURES].to_numpy(), train_rows[TARGET].to_numpy())
 
     holdout_predictions = model.predict(holdout_rows[FEATURES].to_numpy())
+    # Most slots have no wait, where the staff table's 0 is hard to beat.
+    # The slots staff expect a wait in are where a model can add something.
+    wait_slots = (holdout_rows["staff_wait"] > 0).to_numpy()
+
+    def mae(predictions, mask=slice(None)) -> float:
+        return round(float(mean_absolute_error(holdout_rows[TARGET].to_numpy()[mask], np.asarray(predictions)[mask])), 3)
+
     metrics = {
-        "maeModel": round(float(mean_absolute_error(holdout_rows[TARGET], holdout_predictions)), 3),
-        "maeStaffTable": round(float(mean_absolute_error(holdout_rows[TARGET], holdout_rows["staff_wait"])), 3),
+        "maeModel": mae(holdout_predictions),
+        "maeStaffTable": mae(holdout_rows["staff_wait"]),
+        "maeModelWaitSlots": mae(holdout_predictions, wait_slots),
+        "maeStaffTableWaitSlots": mae(holdout_rows["staff_wait"], wait_slots),
         "holdoutRows": int(len(holdout_rows)),
     }
 
@@ -112,6 +121,6 @@ if __name__ == "__main__":
     result = train(CSV_PATH, MODEL_DIR)
     metrics = result["metrics"]
     print(f"Hold-out rows:         {metrics['holdoutRows']}")
-    print(f"MAE, model:            {metrics['maeModel']} min")
-    print(f"MAE, staff table only: {metrics['maeStaffTable']} min")
+    print(f"MAE, model:            {metrics['maeModel']} min  (slots with a wait: {metrics['maeModelWaitSlots']})")
+    print(f"MAE, staff table only: {metrics['maeStaffTable']} min  (slots with a wait: {metrics['maeStaffTableWaitSlots']})")
     print(f"Wrote {len(result['trees'])} trees to {MODEL_DIR / 'model.json'}")
