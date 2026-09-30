@@ -13,6 +13,10 @@ It is an **estimate, not a live count**. The page says so to visitors.
 
 All times are Auckland time, whatever the visitor's device is set to.
 
+### Demo view
+
+Add `?at=HH:MM` (24-hour) to the address to show today as if the visitor arrived at that time, for example `/?at=13:00` for 1pm. The page shows a "Demo view" banner while this is on. It is for demos when the pool is closed or quiet; visitors never see it unless they use that address.
+
 ## Where a wait comes from
 
 Each wait is resolved in this order:

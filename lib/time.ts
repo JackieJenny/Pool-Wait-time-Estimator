@@ -45,6 +45,16 @@ export function toMinutes(hhmm: string): number {
   return hours * 60 + minutes;
 }
 
+/** Demo mode: "13:00" -> 780. Returns null for anything that is not a 24-hour HH:MM time. */
+export function parseDemoTime(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+}
+
 /** 690 -> "11:30am", 480 -> "8am" */
 export function formatTime(minutes: number): string {
   const hours24 = Math.floor(minutes / 60) % 24;

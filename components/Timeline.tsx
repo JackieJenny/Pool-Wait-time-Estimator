@@ -13,9 +13,11 @@ interface TimelineProps {
   timeline: DayTimeline;
   /** Set only when the timeline is today's; rows that have ended are hidden. */
   nowMinutes: number | null;
+  /** Marks the row under way: "Now", or "Demo time" in demo mode. */
+  nowLabel: string;
 }
 
-export function Timeline({ timeline, nowMinutes }: TimelineProps) {
+export function Timeline({ timeline, nowMinutes, nowLabel }: TimelineProps) {
   const { day } = timeline;
 
   if (day.closed) {
@@ -45,7 +47,7 @@ export function Timeline({ timeline, nowMinutes }: TimelineProps) {
               <li key={row.start} className="flex items-center gap-3 border-b border-line px-3 py-2.5 last:border-b-0">
                 <div className="w-16 shrink-0">
                   <p className="font-medium tabular-nums">{row.label}</p>
-                  {isCurrent && <p className="text-xs font-semibold text-accent">Now</p>}
+                  {isCurrent && <p className="text-xs font-semibold text-accent">{nowLabel}</p>}
                 </div>
                 <p
                   className={`w-24 shrink-0 rounded-lg px-2 py-1 text-center text-sm font-semibold ${BAND_CLASSES[row.band]}`}

@@ -15,12 +15,18 @@ const SOURCE_LABELS: Record<WaitSource, string> = {
   table: "Staff estimate",
 };
 
-/** status is null until the browser clock is known. */
-export function NowCard({ status }: { status: NowStatus | null }) {
+interface NowCardProps {
+  /** null until the browser clock is known. */
+  status: NowStatus | null;
+  /** "now", or "at 1pm" in demo mode. */
+  arrivalLabel: string;
+}
+
+export function NowCard({ status, arrivalLabel }: NowCardProps) {
   return (
     <section aria-labelledby="now-heading" className="rounded-2xl border border-line bg-surface p-5">
       <h2 id="now-heading" className="text-sm font-medium text-muted">
-        If you arrive now
+        Estimated wait if you arrive {arrivalLabel}
       </h2>
       <div className="mt-1 min-h-28" aria-live="polite">
         {status === null && <p className="text-2xl font-semibold text-muted">Checking the time…</p>}
