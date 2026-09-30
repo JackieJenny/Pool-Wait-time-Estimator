@@ -54,10 +54,16 @@ export function formatTime(minutes: number): string {
   return mins === 0 ? `${hours12}${suffix}` : `${hours12}:${String(mins).padStart(2, "0")}${suffix}`;
 }
 
+/** "2026-10-03" -> { weekday: "Sat", date: "3 Oct" } */
+export function dayParts(ymd: string): { weekday: string; date: string } {
+  const date = toUtcDate(ymd);
+  return { weekday: WEEKDAYS[dowOf(ymd)], date: `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` };
+}
+
 /** "Today", "Tomorrow", or "Sat 3 Oct" */
 export function formatDayLabel(ymd: string, todayYmd: string): string {
   if (ymd === todayYmd) return "Today";
   if (ymd === addDays(todayYmd, 1)) return "Tomorrow";
-  const date = toUtcDate(ymd);
-  return `${WEEKDAYS[dowOf(ymd)]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+  const { weekday, date } = dayParts(ymd);
+  return `${weekday} ${date}`;
 }

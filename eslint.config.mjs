@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Python pipeline and its virtual environment.
+    "ml/**",
   ]),
 ]);
 

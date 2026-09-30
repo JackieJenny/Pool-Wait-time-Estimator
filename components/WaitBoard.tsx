@@ -1,0 +1,90 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import { aucklandNow, formatDayLabel } from "@/lib/time";
+import { bestRemaining, currentStatus, visibleDays, type DayTimeline } from "@/lib/timeline";
+import { formatWait, type LiveOverride } from "@/lib/waitSources";
+import { BusySection } from "./BusySection";
+import { DayPicker } from "./DayPicker";
+import { NowCard } from "./NowCard";
+import { PageFooter } from "./PageFooter";
+import { Timeline } from "./Timeline";
+
+// The current minute, as a number that only changes once a minute.
+// It is null on the server and during hydration, so server and client markup match.
+function subscribeToClock(onChange: () => void): () => void {
+  const timer = setInterval(onChange, 15_000);
+  return () => clearInterval(timer);
+}
+const getMinuteStamp = (): number | null => Math.floor(Date.now() / 60_000);
+const getServerMinuteStamp = (): number | null => null;
+
+const HOLIDAY_NOTES = {
+  "school-holiday": "School holidays: weekend hours and crowds apply.",
+  "public-holiday": "Public holiday: weekend hours and crowds apply.",
+  "teacher-only": "Teacher-only day: weekend hours and crowds apply.",
+} as const;
+
+interface WaitBoardProps {
+  days: DayTimeline[];
+  live: LiveOverride | null;
+  modelActive: boolean;
+}
+
+export function WaitBoard({ days, live, modelActive }: WaitBoardProps) {
+  const minuteStamp = useSyncExternalStore(subscribeToClock, getMinuteStamp, getServerMinuteStamp);
+  const clock = minuteStamp === null ? null : aucklandNow(new Date(minuteStamp * 60_000));
+  const [pickedYmd, setPickedYmd] = useState<string | null>(null);
+
+  // The page can be up to an hour old, so "today" comes from the clock, not from days[0].
+  const todayYmd = clock?.ymd ?? days[0].day.ymd;
+  const visible = visibleDays(days, todayYmd);
+  const selected = visible.find((timeline) => timeline.day.ymd === pickedYmd) ?? visible[0];
+
+  if (!selected) {
+    return (
+      <main className="mx-auto w-full max-w-md px-4 py-10">
+        <p className="text-muted">Wait times are being updated. Please refresh the page.</p>
+      </main>
+    );
+  }
+
+  const isToday = selected.day.ymd === todayYmd;
+  const status = clock ? currentStatus(days, clock.ymd, clock.minutes, live) : null;
+  const best = clock && isToday ? bestRemaining(selected, clock.minutes) : null;
+  const dayLabel = formatDayLabel(selected.day.ymd, todayYmd);
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
+      <header>
+        <p className="text-sm font-medium text-accent">Albany Pools</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Wait times</h1>
+      </header>
+
+      <NowCard status={status} />
+
+      <section aria-labelledby="timeline-heading" className="flex flex-col gap-3">
+        <DayPicker days={visible} todayYmd={todayYmd} selectedYmd={selected.day.ymd} onSelect={setPickedYmd} />
+
+        <div>
+          <h2 id="timeline-heading" className="text-lg font-semibold">
+            {dayLabel === "Today" ? "Today's wait times" : `Wait times: ${dayLabel}`}
+          </h2>
+          {selected.day.holidayReason && (
+            <p className="text-sm text-muted">{HOLIDAY_NOTES[selected.day.holidayReason]}</p>
+          )}
+          {best && (
+            <p className="mt-1 text-sm">
+              <span className="font-medium">Shortest wait today:</span> {best.label}, {formatWait(best.wait).toLowerCase()}
+            </p>
+          )}
+        </div>
+
+        <Timeline timeline={selected} nowMinutes={isToday && clock ? clock.minutes : null} />
+      </section>
+
+      <BusySection timeline={selected} />
+      <PageFooter timeline={selected} modelActive={modelActive} />
+    </main>
+  );
+}

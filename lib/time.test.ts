@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, aucklandNow, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
+import { addDays, aucklandNow, dayParts, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
 
 describe("aucklandNow", () => {
   it("converts a UTC instant to Auckland date and minutes (NZDT)", () => {
@@ -29,6 +29,10 @@ describe("date helpers", () => {
     expect(formatTime(480)).toBe("8am");
     expect(formatTime(1305)).toBe("9:45pm");
     expect(formatTime(720)).toBe("12pm");
+  });
+  it("splits a date into weekday and day-month", () => {
+    expect(dayParts("2026-10-03")).toEqual({ weekday: "Sat", date: "3 Oct" });
+    expect(dayParts("2027-01-01")).toEqual({ weekday: "Fri", date: "1 Jan" });
   });
   it("labels days relative to today", () => {
     expect(formatDayLabel("2026-10-01", "2026-10-01")).toBe("Today");
