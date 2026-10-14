@@ -6,7 +6,7 @@ import { STATE_KEY } from "./live";
 import { applyAction, INITIAL_STATE, liveOverride, parseAction, type ReceptionAction, type ReceptionState } from "./reception";
 import type { ReceptionRecord, Store } from "./store";
 import { aucklandNow, toMinutes } from "./time";
-import { currentStatus, type DayTimeline } from "./timeline";
+import { currentStatus, type DayTimeline, type TimelineRow } from "./timeline";
 import { roundWait } from "./waitSources";
 import { weatherAt, type Forecast } from "./weather";
 
@@ -29,7 +29,7 @@ export async function runAction(
   deps: ActionDeps,
   input: { kind?: unknown; spaces?: unknown; line?: unknown },
 ): Promise<ActionResult> {
-  const { store, nowMs, authed, today, forecast } = deps;
+  const { nowMs, authed, today } = deps;
   if (!authed) return { ok: false, error: "Please log in again." };
 
   const { ymd, minutes } = aucklandNow(new Date(nowMs));
@@ -37,6 +37,20 @@ export async function runAction(
   if (status.kind === "closed") return { ok: false, error: "The pool is closed." };
   const { row } = status;
 
+  try {
+    return await save(deps, input, row, minutes, ymd);
+  } catch {
+    return { ok: false, error: "Couldn't save. Please try again." };
+  }
+}
+
+async function save(
+  { store, nowMs, today, forecast }: ActionDeps,
+  input: { kind?: unknown; spaces?: unknown; line?: unknown },
+  row: TimelineRow,
+  minutes: number,
+  ymd: string,
+): Promise<ActionResult> {
   const action = parseAction(input);
   const state = (await store.getJson<ReceptionState>(STATE_KEY)) ?? INITIAL_STATE;
   const slotEndMs = nowMs - (nowMs % MINUTE_MS) + (row.end - minutes) * MINUTE_MS;

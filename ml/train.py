@@ -85,12 +85,21 @@ def fit(train_rows: pd.DataFrame, target: str, n_estimators: int) -> GradientBoo
 
 
 def split_records(records: pd.DataFrame):
-    """Training and hold-out reception rows. Too few rows to spare any: train on them all."""
-    if len(records) < MIN_RECEPTION_ROWS_FOR_HOLDOUT:
-        return records, None
-    records = records.sort_values("date", kind="stable")
-    cut = int(round(len(records) * (1 - RECEPTION_HOLDOUT_SHARE)))
-    return records.iloc[:cut], records.iloc[cut:]
+    """Training rows and the reception hold-out.
+
+    Only reception's own readings are held out, by whole days (the latest 20%), so
+    a day never sits on both sides. Quiet "silence" rows always train: the model
+    already predicts 0 there, so testing on them would flatter it.
+    Returns (training rows, hold-out rows or None, number of reception rows).
+    """
+    is_reception = records["source"] == "reception" if "source" in records else pd.Series(True, index=records.index)
+    reception, silence = records[is_reception], records[~is_reception]
+    if len(reception) < MIN_RECEPTION_ROWS_FOR_HOLDOUT:
+        return records, None, len(reception)
+    dates = sorted(reception["date"].unique())
+    held_dates = set(dates[-max(1, int(round(len(dates) * RECEPTION_HOLDOUT_SHARE))):])
+    held = reception["date"].isin(held_dates)
+    return pd.concat([reception[~held], silence]), reception[held], len(reception)
 
 
 def export(model: GradientBoostingRegressor, metrics: dict, target: str) -> dict:
@@ -126,7 +135,7 @@ def train(csv_path, out_dir, n_estimators: int = 150, records_path=None) -> dict
     records = pd.read_csv(records_path) if records_path else None
     record_holdout = None
     if records is not None:
-        record_train, record_holdout = split_records(records)
+        record_train, record_holdout, reception_rows = split_records(records)
         synthetic = train_rows.assign(weight=1.0)
         wait_rows = pd.concat([synthetic, record_train[FEATURES + [TARGET, "weight"]]], ignore_index=True)
     else:
@@ -156,7 +165,7 @@ def train(csv_path, out_dir, n_estimators: int = 150, records_path=None) -> dict
         def reception_mae(predictions):
             return round(float(mean_absolute_error(record_holdout[TARGET], predictions)), 3)
 
-        metrics["receptionRows"] = int(len(records))
+        metrics["receptionRows"] = int(reception_rows)
         metrics["maeModelReception"] = (
             reception_mae(model.predict(record_holdout[FEATURES].to_numpy())) if record_holdout is not None else None
         )

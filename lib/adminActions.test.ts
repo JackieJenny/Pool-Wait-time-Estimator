@@ -57,3 +57,17 @@ describe("runAction", () => {
     expect(result.ok && result.state.clearedUntilMs).toBe(at(15, 0));
   });
 });
+
+describe("runAction when the store fails", () => {
+  it("returns a message instead of crashing", async () => {
+    const store = {
+      getJson: async () => null,
+      setJson: async () => { throw new Error("EROFS"); },
+      pushRecord: async () => {},
+      listRecords: async () => [],
+    };
+    expect(await runAction(deps({ store }), { kind: "start" })).toEqual({
+      ok: false, error: "Couldn't save. Please try again.",
+    });
+  });
+});

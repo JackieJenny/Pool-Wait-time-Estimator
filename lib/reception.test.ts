@@ -25,6 +25,11 @@ describe("roundOverride", () => {
     expect(override.underFifteen).toBe(true);
     expect(override.minutes).toBe(10);
   });
+  it("is not Under 15 when no spaces are being released, even with nobody waiting", () => {
+    const override = roundOverride([r(14, 15, 0, 0), r(14, 30, 0, 0), r(14, 45, 0, 0)], at(14, 45))!;
+    expect(override.underFifteen).toBe(false);
+    expect(override.minutes).toBeGreaterThanOrEqual(60);
+  });
   it("is an hour plus when no spaces are being released", () => {
     expect(roundOverride([r(14, 45, 0, 5)], at(14, 45))!.minutes).toBeGreaterThanOrEqual(60);
   });

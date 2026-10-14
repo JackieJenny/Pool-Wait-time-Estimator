@@ -21,8 +21,12 @@ async function loadDashboard(nowMs: number) {
   const { ymd, minutes } = aucklandNow(new Date(nowMs));
   const forecast = await fetchForecast();
   const today = buildDayTimeline(ymd, { model: loadModel(), forecast });
-  const state = (await getStore().getJson<ReceptionState>(STATE_KEY)) ?? INITIAL_STATE;
-  return { state, status: currentStatus([today], ymd, minutes, liveOverride(state, nowMs)) };
+  try {
+    const state = (await getStore().getJson<ReceptionState>(STATE_KEY)) ?? INITIAL_STATE;
+    return { state, status: currentStatus([today], ymd, minutes, liveOverride(state, nowMs)), storeError: false };
+  } catch {
+    return { state: INITIAL_STATE, status: currentStatus([today], ymd, minutes), storeError: true };
+  }
 }
 
 export default async function AdminPage() {
@@ -30,6 +34,6 @@ export default async function AdminPage() {
   if (!(await isStaff())) return <PinForm />;
 
   const renderedAt = new Date().getTime();
-  const { state, status } = await loadDashboard(renderedAt);
-  return <ReceptionDashboard status={status} state={state} nowMs={renderedAt} />;
+  const { state, status, storeError } = await loadDashboard(renderedAt);
+  return <ReceptionDashboard status={status} state={state} nowMs={renderedAt} storeError={storeError} />;
 }

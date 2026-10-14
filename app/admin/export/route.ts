@@ -10,7 +10,12 @@ import { isStaff } from "../auth";
 export async function GET() {
   if (!(await isStaff())) return new Response("Please log in at /admin first.", { status: 401 });
 
-  const records = await getStore().listRecords();
+  let records;
+  try {
+    records = await getStore().listRecords();
+  } catch {
+    return new Response("Can't reach the database right now. Try again in a minute.", { status: 503 });
+  }
   const model = loadModel();
   const forecast = await fetchForecast();
   const dates = [...new Set(records.map((record) => record.ymd))].sort();

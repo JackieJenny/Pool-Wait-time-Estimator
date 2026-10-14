@@ -31,9 +31,11 @@ interface ReceptionDashboardProps {
   state: ReceptionState;
   /** When the server rendered this; used for the wait preview. */
   nowMs: number;
+  /** The database could not be read, so reception's saved state is unknown. */
+  storeError: boolean;
 }
 
-export function ReceptionDashboard({ status, state, nowMs }: ReceptionDashboardProps) {
+export function ReceptionDashboard({ status, state, nowMs, storeError }: ReceptionDashboardProps) {
   const [result, formAction, pending] = useActionState<ActState, FormData>(act, null);
   const lastRound = state.rounds.at(-1);
 
@@ -47,6 +49,12 @@ export function ReceptionDashboard({ status, state, nowMs }: ReceptionDashboardP
           </button>
         </form>
       </header>
+
+      {storeError && (
+        <p role="alert" className="rounded-xl border border-notice-line bg-notice p-3 text-sm text-notice-ink">
+          Can&apos;t reach the database right now. The website is showing the model&apos;s estimate. Try again in a minute.
+        </p>
+      )}
 
       <section className="rounded-2xl border border-line bg-surface p-5">
         {status.kind === "closed" ? (

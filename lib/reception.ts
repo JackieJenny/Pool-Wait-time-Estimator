@@ -45,7 +45,8 @@ export function roundOverride(rounds: Round[], nowMs: number): LiveOverride | nu
   // A new arrival is one place behind everyone already waiting.
   const roundsToWait = average === 0 ? Infinity : Math.ceil((last.line + 1) / average);
   const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), MAX_WAIT);
-  return { minutes, underFifteen: last.line === 0, updatedMs: last.atMs, untilMs };
+  // "Under 15 min" only while spaces are being released; with none, even an empty line waits.
+  return { minutes, underFifteen: last.line === 0 && average > 0, updatedMs: last.atMs, untilMs };
 }
 
 export interface ReceptionState {

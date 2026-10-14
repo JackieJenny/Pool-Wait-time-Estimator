@@ -151,7 +151,7 @@ On macOS or Linux use `ml/.venv/bin/python`.
 ml/.venv/Scripts/python ml/train.py --records reception-records.csv
 ```
 
-The latest 20% of the records are held back. `train.py` prints how far off the model and the staff table were against them. Commit the new model only if the model beats the staff table there.
+Reception's readings from the latest 20% of days are held back (quiet-hour rows always train). `train.py` prints how far off the model and the staff table were against them. Commit the new model only if the model beats the staff table there.
 
 `train.py` trains two models on the same inputs and writes four files. Commit all four.
 

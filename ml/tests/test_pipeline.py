@@ -206,3 +206,15 @@ def test_train_skips_the_reception_hold_out_with_few_records(trained, tmp_path):
     result = train(trained / "observations.csv", tmp_path / "few", n_estimators=10, records_path=records)
     assert result["metrics"]["receptionRows"] == 5
     assert result["metrics"]["maeModelReception"] is None
+
+
+def test_reception_hold_out_ignores_silence_rows(trained, tmp_path):
+    path = write_records(tmp_path / "records.csv", 30)
+    silence = pd.DataFrame([{
+        "date": "2027-11-30", "dow": 1, "hour": 9.0, "weekend_pattern": 0, "early_close": 0,
+        "temp_c": 15.0, "rain_mm": 0.0, "staff_wait": 0, "wait_min": 0, "weight": 0.5, "source": "silence",
+    }] * 20)
+    pd.concat([pd.read_csv(path), silence]).to_csv(path, index=False)
+    result = train(trained / "observations.csv", tmp_path / "silence", n_estimators=10, records_path=path)
+    assert result["metrics"]["receptionRows"] == 30
+    assert result["metrics"]["maeStaffTableReception"] == 75.0
