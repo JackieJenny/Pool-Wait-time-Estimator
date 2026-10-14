@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR } from "@/data";
 import { loadModel, loadPeopleModel } from "./loadModel";
-import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, daysToBuild, staffSummary, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
+import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, daysToBuild, queueFor, staffSummary, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
 
 // No model and no forecast: waits come from the staff table.
 const ctx: BuildContext = { model: null, forecast: {} };
@@ -329,5 +329,19 @@ describe("staffSummary", () => {
   it("is null on a closed day", () => {
     const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed" } };
     expect(staffSummary(buildDayTimeline("2026-10-17", { ...ctx, calendar }))).toBeNull();
+  });
+});
+
+describe("queueFor", () => {
+  const rowsOn = (ymd: string) => buildDayTimeline(ymd, ctx).rows;
+  const at = (ymd: string, start: number) => rowsOn(ymd).find((row) => row.start === start)!;
+  it("is the staff demand above capacity", () => {
+    // Saturday 12pm: demand 140-160, capacity 120.
+    expect(queueFor(at("2026-10-17", 720))).toEqual({ low: 20, high: 40 });
+  });
+  it("never goes below zero", () => {
+    // Saturday 11am: demand 140-160, capacity 150.
+    expect(queueFor(at("2026-10-17", 660))).toEqual({ low: 0, high: 10 });
+    expect(queueFor(at("2026-10-17", 480))).toEqual({ low: 0, high: 0 });
   });
 });

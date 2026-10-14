@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatTime } from "@/lib/time";
-import type { TimelineRow } from "@/lib/timeline";
+import { queueFor, type TimelineRow } from "@/lib/timeline";
 
 const TICK_STEP = 50;
 
@@ -42,6 +42,7 @@ export function PeopleChart({ rows, scaleMax }: PeopleChartProps) {
 
   const ticks = Array.from({ length: Math.floor(scaleMax / TICK_STEP) + 1 }, (_, index) => index * TICK_STEP);
   const activeRow = active === null ? null : rows[active];
+  const activeQueue = activeRow ? queueFor(activeRow) : null;
 
   return (
     <figure className="mt-4">
@@ -122,10 +123,15 @@ export function PeopleChart({ rows, scaleMax }: PeopleChartProps) {
           <>
             <span className="font-semibold">{formatTime(activeRow.start)}</span>: {range(activeRow.people.low, activeRow.people.high)} in
             the pool
-            {activeRow.atCapacity && ` (demand up to ${activeRow.demand.high})`}
             {activeRow.predictedPeople !== null && ` · predicted ${activeRow.predictedPeople}`} · capacity {activeRow.capacity}
             {activeRow.maxCapacity > activeRow.capacity && ` (max ${activeRow.maxCapacity})`}
-            {activeRow.atCapacity && <span className="font-semibold text-band-long-ink"> · capacity called</span>}
+            {activeRow.atCapacity && (
+              <span className="font-semibold text-band-long-ink">
+                {" "}
+                · capacity called
+                {activeQueue!.high > 0 && `, about ${range(activeQueue!.low, activeQueue!.high)} in the queue`}
+              </span>
+            )}
           </>
         ) : (
           <span className="text-muted">Hover over or tap an hour to see its numbers.</span>

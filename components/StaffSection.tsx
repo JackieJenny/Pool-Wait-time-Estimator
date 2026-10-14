@@ -1,5 +1,5 @@
 import { formatTime } from "@/lib/time";
-import { staffSummary, type DayTimeline, type TimelineRow } from "@/lib/timeline";
+import { queueFor, staffSummary, type DayTimeline, type TimelineRow } from "@/lib/timeline";
 import { PeopleChart } from "./PeopleChart";
 
 // Round the chart's people axis up to this step.
@@ -35,11 +35,10 @@ function DetailTable({ rows }: { rows: TimelineRow[] }) {
           <tr>
             <th scope="col" className="px-2 py-2 font-medium">Time</th>
             <th scope="col" className="px-2 py-2 font-medium">In pool</th>
-            <th scope="col" className="px-2 py-2 font-medium">Demand</th>
             <th scope="col" className="px-2 py-2 font-medium">Predicted</th>
             <th scope="col" className="px-2 py-2 font-medium">Capacity</th>
             <th scope="col" className="px-2 py-2 font-medium">Max</th>
-            <th scope="col" className="px-2 py-2 font-medium">Load</th>
+            <th scope="col" className="px-2 py-2 font-medium">Est. queue</th>
             <th scope="col" className="px-2 py-2 font-medium">Lifeguards</th>
             <th scope="col" className="px-2 py-2 font-medium">Notes</th>
           </tr>
@@ -47,12 +46,11 @@ function DetailTable({ rows }: { rows: TimelineRow[] }) {
         <tbody>
           {rows.map((row) => {
             const { low, high } = row.people;
-            const loadPeople = row.predictedPeople ?? Math.round((low + high) / 2);
-            const load = Math.round((loadPeople / row.capacity) * 100);
+            const queue = queueFor(row);
             const { expected, max, leisure } = row.lifeguards;
             const extra = max - expected;
             const notes = [
-              ...(row.atCapacity ? [`Capacity called (demand up to ${row.demand.high})`] : []),
+              ...(row.atCapacity ? ["Capacity called"] : []),
               ...(row.atCapacity && row.maxCapacity > row.capacity
                 ? [`Up to ${row.maxCapacity} with ${extra} more lifeguard${extra > 1 ? "s" : ""}`]
                 : []),
@@ -62,11 +60,12 @@ function DetailTable({ rows }: { rows: TimelineRow[] }) {
               <tr key={row.start} className="border-t border-line">
                 <th scope="row" className="px-2 py-1.5 font-medium">{row.label}</th>
                 <td className="px-2 py-1.5 font-semibold">{range(low, high)}</td>
-                <td className="px-2 py-1.5 text-muted">{range(row.demand.low, row.demand.high)}</td>
                 <td className="px-2 py-1.5 font-semibold">{row.predictedPeople ?? "–"}</td>
                 <td className="px-2 py-1.5">{row.capacity}</td>
                 <td className="px-2 py-1.5">{row.maxCapacity}</td>
-                <td className={`px-2 py-1.5 ${load >= 100 ? "font-semibold text-band-long-ink" : ""}`}>{load}%</td>
+                <td className={`px-2 py-1.5 ${queue.high > 0 ? "font-semibold text-band-long-ink" : "text-muted"}`}>
+                  {queue.high > 0 ? range(queue.low, queue.high) : "–"}
+                </td>
                 <td className="px-2 py-1.5">
                   {leisure} of {expected}
                   {extra > 0 && <span className="text-muted"> (max {max})</span>}
@@ -142,8 +141,8 @@ export function StaffSection({ timeline }: { timeline: DayTimeline }) {
         <DetailTable rows={rows} />
 
         <p className="mt-3 text-xs text-muted">
-          Demand is the staff estimate as written; anything above capacity becomes the queue. Load is the predicted
-          count against that slot&apos;s capacity. Lifeguards shows how many are in the Leisure pool out of those on duty:
+          Est. queue is how many people the staff notes expect beyond that hour&apos;s capacity, waiting to get in.
+          Lifeguards shows how many are in the Leisure pool out of those on duty:
           one is in the Programmes pool while it is open.
         </p>
       </div>

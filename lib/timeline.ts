@@ -254,6 +254,14 @@ export function daysToBuild(startYmd: string, lookaheadEndYmd: string): number {
   return Math.max(MIN_DAYS_TO_BUILD, daysBetween(startYmd, lookaheadEndYmd) + 2);
 }
 
+/** Estimated people queueing: the staff demand above the slot's capacity. */
+export function queueFor(row: TimelineRow): { low: number; high: number } {
+  return {
+    low: Math.max(0, row.demand.low - row.capacity),
+    high: Math.max(0, row.demand.high - row.capacity),
+  };
+}
+
 export interface StaffSummary {
   /** The busiest staff range, and every slot that has it. */
   peak: { low: number; high: number; starts: number[] };
