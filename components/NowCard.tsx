@@ -16,7 +16,7 @@ const SOURCE_LABELS: Record<WaitSource, string> = {
 };
 
 /** "Updated by reception at 2:40pm" for a live wait, otherwise where the estimate came from. */
-function sourceLabel(wait: WaitEstimate): string {
+export function sourceLabel(wait: WaitEstimate): string {
   const label = SOURCE_LABELS[wait.source];
   if (wait.source !== "live" || wait.updatedMs === undefined) return label;
   return `${label} at ${formatTime(aucklandNow(new Date(wait.updatedMs)).minutes)}`;
