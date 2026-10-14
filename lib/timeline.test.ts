@@ -279,8 +279,9 @@ describe("people per slot", () => {
   });
   it("never puts more people in the pool than its capacity", () => {
     const weekday = buildDayTimeline("2026-10-14", ctx);
+    // Demand up to exactly capacity does not call capacity; only going above it does.
     expect(weekday.rows.find((row) => row.start === 600)).toMatchObject({
-      demand: { low: 40, high: 120 }, people: { low: 40, high: 80 }, capacity: 80, atCapacity: true,
+      demand: { low: 40, high: 80 }, people: { low: 40, high: 80 }, capacity: 80, atCapacity: false,
     });
     expect(weekday.rows.find((row) => row.start === 960)).toMatchObject({ people: { low: 50, high: 85 }, atCapacity: false });
     const saturday = buildDayTimeline("2026-10-17", ctx);
@@ -322,8 +323,8 @@ describe("staffSummary", () => {
     expect(summary.predictedPeak!.people).toBeGreaterThan(120);
     expect([600, 660]).toContain(summary.predictedPeak!.start);
   });
-  it("finds the weekday mornings where capacity would be called", () => {
-    expect(staffSummary(buildDayTimeline("2026-10-14", ctx))!.atCapacity).toEqual([600, 660]);
+  it("calls capacity at no point on a term-time weekday", () => {
+    expect(staffSummary(buildDayTimeline("2026-10-14", ctx))!.atCapacity).toEqual([]);
   });
   it("is null on a closed day", () => {
     const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed" } };
