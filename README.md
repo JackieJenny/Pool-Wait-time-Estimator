@@ -69,7 +69,7 @@ Reception opens `/admin` on the desk tablet and types the staff PIN. The login l
   - **Looks right** notes that the website is right.
   - **Clear wait** sets the website to "No wait" until the end of the hour, when the model is showing a wait that isn't there.
 - **At capacity:** tap **We're at capacity: start wait times**. After each lifeguard headcount (every 15 minutes):
-  1. Tap the **Spaces from lifeguards** (0 to 25).
+  1. Tap the **Numbers from lifeguards** (0 to 25).
   2. Check **People waiting**. It's filled in from the last count minus the spaces.
   3. Tap **Update wait time**.
 - **How the wait is worked out:** people get in in batches, so the wait counts whole 15-minute headcounts.

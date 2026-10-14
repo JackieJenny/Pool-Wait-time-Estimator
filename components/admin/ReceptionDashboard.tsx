@@ -284,7 +284,7 @@ function RoundForm({ state, nowMs, formAction, pending }: RoundFormProps) {
     <div className="mt-5 flex flex-col gap-5">
       <form action={formAction} className="flex flex-col gap-5">
         <fieldset>
-          <legend className="text-base font-semibold">1. Spaces from lifeguards</legend>
+          <legend className="text-base font-semibold">1. Numbers from lifeguards</legend>
           <div className="mt-2 grid grid-cols-6 gap-2">
             {SPACES.map((value) => (
               <label key={value} className="cursor-pointer">
