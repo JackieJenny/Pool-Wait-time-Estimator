@@ -4,7 +4,7 @@ import { PinForm } from "@/components/admin/PinForm";
 import { ReceptionDashboard } from "@/components/admin/ReceptionDashboard";
 import { STATE_KEY } from "@/lib/live";
 import { loadModel } from "@/lib/loadModel";
-import { INITIAL_STATE, liveOverride, type ReceptionState } from "@/lib/reception";
+import { INITIAL_STATE, liveOverride, todaysEntries, type ReceptionState } from "@/lib/reception";
 import { getStore } from "@/lib/store";
 import { aucklandNow } from "@/lib/time";
 import { buildDayTimeline, currentStatus } from "@/lib/timeline";
@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const ENTRIES_SHOWN = 8;
+
 /** What the website shows right now, and reception's state behind it. */
 async function loadDashboard(nowMs: number) {
   const { ymd, minutes } = aucklandNow(new Date(nowMs));
@@ -26,11 +28,13 @@ async function loadDashboard(nowMs: number) {
   const slotStart = open.kind === "open" ? open.row.start : minutes - (minutes % 60);
   const slotStartMs = nowMs - (nowMs % 60_000) - (minutes - slotStart) * 60_000;
   try {
-    const state = (await getStore().getJson<ReceptionState>(STATE_KEY)) ?? INITIAL_STATE;
+    const store = getStore();
+    const state = (await store.getJson<ReceptionState>(STATE_KEY)) ?? INITIAL_STATE;
+    const entries = todaysEntries(await store.listRecords(), ymd, ENTRIES_SHOWN);
     const live = liveOverride(state, nowMs);
-    return { state, live, status: currentStatus([today], ymd, minutes, live), slotStartMs, storeError: false };
+    return { state, live, entries, status: currentStatus([today], ymd, minutes, live), slotStartMs, storeError: false };
   } catch {
-    return { state: INITIAL_STATE, live: null, status: open, slotStartMs, storeError: true };
+    return { state: INITIAL_STATE, live: null, entries: [], status: open, slotStartMs, storeError: true };
   }
 }
 
@@ -39,7 +43,7 @@ export default async function AdminPage() {
   if (!(await isStaff())) return <PinForm />;
 
   const renderedAt = new Date().getTime();
-  const { state, live, status, slotStartMs, storeError } = await loadDashboard(renderedAt);
+  const { state, live, entries, status, slotStartMs, storeError } = await loadDashboard(renderedAt);
   return (
     <ReceptionDashboard
       status={status}
@@ -47,6 +51,7 @@ export default async function AdminPage() {
       state={state}
       nowMs={renderedAt}
       slotStartMs={slotStartMs}
+      entries={entries}
       storeError={storeError}
     />
   );

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyAction, averageSpaces, confirmation, INITIAL_STATE, liveOverride, parseAction, roundOverride, suggestedLine,
+  applyAction, averageSpaces, confirmation, describeEntry, INITIAL_STATE, todaysEntries, liveOverride, parseAction, roundOverride, suggestedLine,
   type ReceptionState, type Round, type Spaces,
 } from "./reception";
+import type { ReceptionRecord } from "./store";
 
 // 2026-10-17 in Auckland (NZDT, UTC+13). Only differences between times matter.
 const at = (h: number, m: number) => Date.UTC(2026, 9, 17, h - 13, m);
@@ -137,5 +138,29 @@ describe("confirmation", () => {
   it("copes with a state saved before confirmations were kept", () => {
     const old = { mode: "normal", rounds: [], clearedAtMs: null, clearedUntilMs: null } as unknown as ReceptionState;
     expect(confirmation(old, at(14, 0), at(14, 43))).toBeNull();
+  });
+});
+
+describe("today's entries", () => {
+  const entry = (overrides: Partial<ReceptionRecord>): ReceptionRecord => ({
+    atMs: 0, ymd: "2026-10-17", minutes: 885, slotStart: 840, action: "round", spaces: 10, line: 20,
+    publishedMinutes: 45, modelMinutes: null, staffWait: 45, tempC: 18, rainMm: 0, ...overrides,
+  });
+
+  it("describes each kind of entry in reception's words", () => {
+    expect(describeEntry(entry({}))).toBe("10 spaces, 20 waiting → ~45 min");
+    expect(describeEntry(entry({ line: 0, publishedMinutes: 10 }))).toBe("10 spaces, 0 waiting → Under 15 min");
+    expect(describeEntry(entry({ action: "confirm" }))).toBe("Looks right");
+    expect(describeEntry(entry({ action: "clear" }))).toBe("Cleared the wait");
+    expect(describeEntry(entry({ action: "start" }))).toBe("Started wait times");
+    expect(describeEntry(entry({ action: "end" }))).toBe("Queue's gone: back to normal");
+    expect(describeEntry(entry({ action: "confirm", outsideHours: true }))).toBe("Looks right (test, pool closed)");
+  });
+  it("lists only today's, newest first, up to the limit", () => {
+    const records = [
+      entry({ atMs: 1, ymd: "2026-10-16" }),
+      entry({ atMs: 2 }), entry({ atMs: 3 }), entry({ atMs: 4 }),
+    ];
+    expect(todaysEntries(records, "2026-10-17", 2).map((record) => record.atMs)).toEqual([4, 3]);
   });
 });
