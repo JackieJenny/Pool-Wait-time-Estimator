@@ -94,6 +94,17 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
 - Trust it unattended only after real data covers term time, school holidays, summer and winter: realistically several months to a year.
 - Until then, a person checks each new model.
 
+**Historical data, available once the project is confirmed (the user's):**
+- About two months of 15-minute in-pool headcounts.
+- 15-minute records of when the pool was at capacity.
+- How many lifeguards were on each 15 minutes.
+
+**What it's for:**
+- It's the first real training data. Import it to replace the synthetic rows for the dates it covers, and keep synthetic rows for seasons it doesn't cover.
+- The lifeguard counts give real capacity in place of the placeholder roster.
+- The in-pool and capacity records train the people model on real numbers.
+- Reception rounds are still what make waits accurate, because the history shows how full the pool was, not how long the line was.
+
 **For this project:** the records saved here must already hold everything that job will need, i.e. time, action, spaces, line count, published wait, the model's prediction and weather.
 
 ## Anti-goals (it fails if…)
