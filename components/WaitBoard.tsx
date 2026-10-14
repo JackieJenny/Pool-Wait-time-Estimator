@@ -5,13 +5,11 @@ import { useState, useSyncExternalStore } from "react";
 import { aucklandNow, dayParts, formatDayLabel, formatTime } from "@/lib/time";
 import {
   arrivalStatus,
-  bestRemaining,
-  bestTimeLabel,
   currentStatus,
   visibleDays,
   type DayTimeline,
 } from "@/lib/timeline";
-import { formatWait, type LiveOverride } from "@/lib/waitSources";
+import type { LiveOverride } from "@/lib/waitSources";
 import { StaffSection } from "./StaffSection";
 import { CalendarPanel } from "./CalendarPanel";
 import { DayPicker } from "./DayPicker";
@@ -75,7 +73,6 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
 
   const isToday = selected.day.ymd === todayYmd;
   const status = clock ? currentStatus(days, clock.ymd, clock.minutes, live) : null;
-  const best = clock && isToday ? bestRemaining(selected, clock.minutes) : null;
   const dayLabel = formatDayLabel(selected.day.ymd, todayYmd);
   const nowMinutes = isToday && clock ? clock.minutes : null;
 
@@ -187,13 +184,6 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
                   ? "Estimates for a typical day and the forecast weather."
                   : "No forecast for this date yet, so this uses typical weather for the time of year."}
               </p>
-              {best && clock && (
-                <p className="mt-1 text-sm">
-                  <span className="font-medium">Shortest estimated wait today:</span>{" "}
-                  {isDemo && best.start <= clock.minutes ? formatTime(clock.minutes) : bestTimeLabel(best, clock.minutes)},{" "}
-                  {formatWait(best.wait).toLowerCase()}
-                </p>
-              )}
             </div>
 
             <DayStrip timeline={selected} nowMinutes={nowMinutes} pickedStart={pickedStart} onPick={handlePick} />

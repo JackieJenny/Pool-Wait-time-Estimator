@@ -176,7 +176,7 @@ export function ReceptionDashboard({
                 After each lifeguard headcount
               </h2>
               <p className="mt-1 text-sm text-muted">
-                Tap the spaces the lifeguards gave, check how many people are waiting, then update the wait time.
+                Tap the number the lifeguards gave, check how many people are waiting, then update the wait time.
               </p>
               <RoundForm
                 key={lastRound?.atMs ?? "first"}
@@ -284,7 +284,7 @@ function RoundForm({ state, nowMs, formAction, pending }: RoundFormProps) {
     <div className="mt-5 flex flex-col gap-5">
       <form action={formAction} className="flex flex-col gap-5">
         <fieldset>
-          <legend className="text-base font-semibold">1. Spaces from lifeguards</legend>
+          <legend className="text-base font-semibold">1. Numbers from lifeguards</legend>
           <div className="mt-2 grid grid-cols-6 gap-2">
             {SPACES.map((value) => (
               <label key={value} className="cursor-pointer">
@@ -348,7 +348,7 @@ function RoundForm({ state, nowMs, formAction, pending }: RoundFormProps) {
         </div>
 
         <button type="submit" name="kind" value="round" disabled={pending || spaces === null} className={PRIMARY}>
-          {previewText ? `3. Update wait time → ${previewText}` : "Tap the spaces first"}
+          {previewText ? `3. Update wait time → ${previewText}` : "Tap the given numbers first"}
         </button>
       </form>
 
