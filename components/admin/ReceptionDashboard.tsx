@@ -354,7 +354,7 @@ function RoundForm({ state, nowMs, formAction, pending }: RoundFormProps) {
 
       <form action={formAction} className="border-t border-line pt-5">
         <button type="submit" name="kind" value="end" disabled={pending} className={`${SECONDARY} w-full`}>
-          Queue&apos;s gone: back to normal
+          Capacity dropped back to normal
         </button>
       </form>
     </div>
