@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from common import day_info, load_config, to_minutes
+from common import day_info, load_config, slot_capacity, to_minutes
 
 OUTPUT = Path(__file__).resolve().parent / "data" / "synthetic_observations.csv"
 
@@ -49,10 +49,13 @@ def generate(start: str, end: str, seed: int) -> pd.DataFrame:
         day_factor = rng.lognormal(0, 0.2)
         weekend = info["pattern"] == "weekend"
 
-        for slot in info["slots"]:
+        open_slots = [slot for slot in info["slots"] if to_minutes(slot["start"]) < info["close"]]
+        for index, slot in enumerate(open_slots):
+            if info["closed"]:
+                break
             start_minutes = to_minutes(slot["start"])
-            if info["closed"] or start_minutes >= info["close"]:
-                continue
+            end_minutes = to_minutes(open_slots[index + 1]["start"]) if index + 1 < len(open_slots) else info["close"]
+            capacity = slot_capacity(info, start_minutes, end_minutes, config)
             hour = start_minutes / 60
 
             temp_c = round(daily_temp + diurnal_offset(hour), 1)
@@ -79,10 +82,11 @@ def generate(start: str, end: str, seed: int) -> pd.DataFrame:
                 "early_close": int(info["early_close"]),
                 "temp_c": temp_c,
                 "rain_mm": rain_mm,
-                "people": int(round(min(max(people, 0), slot["capacity"] * 1.1))),
+                # Lifeguards call capacity, so the pool never holds more than it.
+                "people": int(round(min(max(people, 0), capacity))),
                 "staff_low": slot["low"],
                 "staff_high": slot["high"],
-                "capacity": slot["capacity"],
+                "capacity": capacity,
                 "staff_wait": slot["wait"],
                 "wait_min": round(max(wait, 0.0), 1),
             })

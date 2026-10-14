@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from common import FEATURES, day_info, load_config
+from common import FEATURES, day_info, load_config, slot_capacity
 from generate_data import generate
 from train import train
 
@@ -54,8 +54,12 @@ def test_day_info_matches_web_rules():
         "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00",
     ]
     assert holiday["slots"][6]["wait"] == 60 and holiday["slots"][13].get("adults") is True
-    # Each slot carries the capacity of the pattern it came from.
-    assert [holiday["slots"][i]["capacity"] for i in (1, 6, 13)] == [120, 150, 120]
+    # School holidays use the weekend roster: 4 lifeguards, one in the Programmes pool unless lessons are on.
+    assert slot_capacity(holiday, 420, 480, config) == 120
+    assert slot_capacity(holiday, 960, 1020, config) == 150
+    weekday = day_info(date(2026, 10, 14), config)
+    assert [slot_capacity(weekday, s, e, config) for s, e in ((600, 660), (900, 960), (960, 1020))] == [80, 80, 120]
+    assert slot_capacity(day_info(date(2026, 10, 17), config), 720, 780, config) == 120
     saturday = day_info(date(2026, 10, 17), config)
     assert (saturday["pattern"], saturday["open"]) == ("weekend", 480)
     labour_day = day_info(date(2026, 10, 26), config)
@@ -151,10 +155,9 @@ def test_exported_trees_reproduce_sklearn(trained):
 def test_generator_records_staff_range_and_capacity():
     df = generate(start="2026-10-01", end="2026-10-01", seed=42)  # school-holiday Thursday
     noon = df[df.hour == 12.0].iloc[0]
-    assert (noon.staff_low, noon.staff_high, noon.capacity) == (140, 160, 150)
-    morning = df[df.hour == 7.0].iloc[0]
-    assert (morning.staff_low, morning.staff_high, morning.capacity) == (30, 40, 120)
-    assert (df.people <= df.capacity * 1.1).all()
+    assert (noon.staff_low, noon.staff_high, noon.capacity) == (140, 160, 120)
+    assert df[df.hour == 16.0].iloc[0].capacity == 150
+    assert (df.people <= df.capacity).all()
 
 
 def test_train_writes_people_model(trained):

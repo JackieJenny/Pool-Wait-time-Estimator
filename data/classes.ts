@@ -1,3 +1,5 @@
+import learnToSwimJson from "./learnToSwim.json";
+
 export interface PoolClass {
   name: string;
   where: string;
@@ -23,8 +25,6 @@ export interface LessonBlock {
   end: string;
 }
 
-// From the pool, October 2026. Assumed to run on these days in the school holidays and on public holidays too.
-export const LEARN_TO_SWIM: LessonBlock[] = [
-  { days: [0, 1, 2, 3, 4], start: "15:15", end: "19:30" },
-  { days: [5, 6], start: "08:00", end: "12:45" },
-];
+// In data/learnToSwim.json so the ML pipeline can read it too. From the pool, October 2026.
+// Assumed to run on these days in the school holidays and on public holidays too.
+export const LEARN_TO_SWIM: LessonBlock[] = learnToSwimJson;

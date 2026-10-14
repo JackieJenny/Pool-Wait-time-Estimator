@@ -71,7 +71,9 @@ npm run build
 |---|---|
 | `data/schedule.json` | Weekday and weekend slots: usual people range, wait, rock wall, adults-only; opening hours; capacity |
 | `data/calendar.json` | School holidays, public holidays, teacher-only days, lifeguard-training dates, full-day closures |
-| `data/classes.ts` | Aqua class times, and Learn to Swim times (when the Programmes pool is closed) |
+| `data/classes.ts` | Aqua class times |
+| `data/learnToSwim.json` | Learn to Swim times, when the Programmes pool is closed to the public |
+| `data/lifeguards.json` | Lifeguard roster (expected and most possible on poolside, by time block) and the lifeguards-to-capacity table |
 | `data/climate.json` | Typical Auckland weather by month, used when the forecast is unavailable |
 
 Rules applied:
@@ -81,7 +83,19 @@ Rules applied:
 - Lifeguard-training dates close at 7pm.
 - A date in `closedDates` is closed all day, with the message you give it, e.g. `"2026-12-25": "Closed for Christmas Day"`.
 
-All dates are `YYYY-MM-DD`. After changing `schedule.json` or `calendar.json`, retrain the model so it matches.
+All dates are `YYYY-MM-DD`.
+
+### Capacity
+
+Capacity is for the Leisure pool, where headcounts are taken. It comes from `data/lifeguards.json`:
+
+- The roster gives the lifeguards **expected** on duty and the **max** possible on poolside, in time blocks. Weekdays use the weekday roster; weekends, school holidays, public holidays and teacher-only days use the weekend roster.
+- While the Programmes pool is open it takes one lifeguard (`programmesPoolLifeguards`). It is open except during Learn to Swim, when every lifeguard can be in the Leisure pool.
+- The remaining lifeguards convert to a capacity with `capacityByLifeguards` (1 = 40, 2 = 80, 3 = 120, 4 = 150).
+- An hour that changes partway, for example when lessons start at 3:15pm, uses its lowest capacity.
+- Lifeguards call capacity, so the number in the pool never goes above it. The staff estimates in `schedule.json` are treated as demand; anything above capacity is the queue.
+
+**The roster values are placeholders** (3 lifeguards on weekdays, 4 on weekends, all day, with max the same as expected) until the real roster is entered. After changing `schedule.json` or `calendar.json`, retrain the model so it matches.
 
 ## Retraining the model
 
@@ -104,7 +118,7 @@ On macOS or Linux use `ml/.venv/bin/python`.
 - `ml/model/people_model.json`: the people-count model for the staff view.
 - `ml/model/parity_samples.json` and `ml/model/people_parity_samples.json`: used by `npm test` to check the website's predictions match Python's.
 
-The people model is as accurate as the middle of the staff range on held-out synthetic data (average error 8.9 against 8.8 people), as expected when the data is generated from those ranges. It shows the pipeline works; real head counts are what would make it useful.
+The people model is about as accurate as the middle of the staff range, capped at capacity, on held-out synthetic data (average error 7.8 against 7.6 people), as expected when the data is generated from those ranges. It shows the pipeline works; real head counts are what would make it useful.
 
 ## How it fits together
 

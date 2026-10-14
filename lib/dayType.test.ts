@@ -5,15 +5,15 @@ import { getDayInfo, slotsForDay } from "./dayType";
 describe("getDayInfo", () => {
   it("uses the weekday pattern on a term-time weekday", () => {
     expect(getDayInfo("2026-10-14")).toMatchObject({
-      pattern: "weekday", open: 330, close: 1305, capacity: 120, earlyClose: false, closed: false,
+      pattern: "weekday", open: 330, close: 1305, earlyClose: false, closed: false,
     });
   });
   it("uses the weekend pattern on a Saturday", () => {
-    expect(getDayInfo("2026-10-17")).toMatchObject({ pattern: "weekend", open: 480, close: 1125, capacity: 150 });
+    expect(getDayInfo("2026-10-17")).toMatchObject({ pattern: "weekend", open: 480, close: 1125 });
   });
   it("gives a school-holiday weekday weekend crowds but weekday hours", () => {
     expect(getDayInfo("2026-10-01")).toMatchObject({
-      pattern: "weekend", hoursPattern: "weekday", holidayReason: "school-holiday", open: 330, close: 1305, capacity: 150,
+      pattern: "weekend", hoursPattern: "weekday", holidayReason: "school-holiday", open: 330, close: 1305,
     });
   });
   it("gives a public holiday weekend crowds and weekend hours", () => {
@@ -69,11 +69,5 @@ describe("slotsForDay", () => {
     expect(slots[1]).toMatchObject({ start: "07:00", low: 30, high: 40, wait: 0 }); // weekday early morning
     expect(slots[6]).toMatchObject({ start: "12:00", low: 140, high: 160, wait: 60 }); // weekend daytime
     expect(slots[13]).toMatchObject({ start: "19:00", adults: true, wait: 0 }); // weekday adults-only evening
-  });
-  it("gives each slot the capacity of the pattern it came from", () => {
-    const holiday = slotsForDay(getDayInfo("2026-10-01"));
-    expect([holiday[1].capacity, holiday[6].capacity, holiday[13].capacity]).toEqual([120, 150, 120]);
-    expect(slotsForDay(getDayInfo("2026-10-14")).every((slot) => slot.capacity === 120)).toBe(true);
-    expect(slotsForDay(getDayInfo("2026-10-17")).every((slot) => slot.capacity === 150)).toBe(true);
   });
 });

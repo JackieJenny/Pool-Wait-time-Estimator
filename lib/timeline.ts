@@ -1,7 +1,8 @@
 // Builds the rows the visitor page shows, and answers "what if I arrive now?".
 
 import type { Calendar } from "@/data";
-import { CLASSES, LEARN_TO_SWIM, NO_CLASS_DATES } from "@/data/classes";
+import { CLASSES, NO_CLASS_DATES } from "@/data/classes";
+import { lessonsFor, slotCapacity, type SlotCapacity } from "./capacity";
 import { getDayInfo, isSchoolHoliday, slotsForDay, type DayInfo } from "./dayType";
 import { buildFeatures, predict, type ModelFile } from "./model";
 import { addDays, daysBetween, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
@@ -19,10 +20,17 @@ export interface TimelineRow {
   band: WaitBand;
   /** What changes in this slot: things are noted where they start and stop, not every hour they run. */
   notes: string[];
-  /** Usual number of people, from staff. Shown only in the staff view. */
+  /** Staff estimate as written: how many people want to be in. */
+  demand: { low: number; high: number };
+  /** People in the Leisure pool: the staff estimate, never above capacity. Shown only in the staff view. */
   people: { low: number; high: number };
-  /** The most people this slot is staffed for. */
+  /** Leisure-pool capacity with the lifeguards expected on duty. */
   capacity: number;
+  /** Capacity with the most lifeguards possible on poolside. */
+  maxCapacity: number;
+  lifeguards: SlotCapacity["lifeguards"];
+  /** Demand is more than capacity, so lifeguards would be calling capacity. */
+  atCapacity: boolean;
   /** People-count model prediction, or null when that model is not loaded. */
   predictedPeople: number | null;
   /** When someone arriving at the start of the row would get in. */
@@ -97,15 +105,6 @@ function reasonsFor(day: DayInfo, rows: TimelineRow[], ctx: BuildContext): WaitR
   return reasons;
 }
 
-/** Learn to Swim windows for the day, cut to opening hours. */
-function lessonsFor(day: DayInfo): { start: number; end: number }[] {
-  if (day.closed) return [];
-  const dow = dowOf(day.ymd);
-  return LEARN_TO_SWIM.filter((block) => block.days.includes(dow))
-    .map((block) => ({ start: Math.max(toMinutes(block.start), day.open), end: Math.min(toMinutes(block.end), day.close) }))
-    .filter((block) => block.start < block.end);
-}
-
 function notesFor(
   slots: { adults?: boolean; rock?: boolean }[],
   index: number,
@@ -156,6 +155,8 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
     const wait = resolveWait({ slot, modelMinutes, live: null });
 
     const notes = notesFor(slots, index, start, end, classes, lessons);
+    // Lifeguards call capacity, so the pool never holds more than it; the rest is the queue.
+    const { capacity, maxCapacity, lifeguards } = slotCapacity(day, start, end);
 
     const inBy = start + wait.minutes;
     return {
@@ -165,9 +166,15 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
       wait,
       band: waitBand(wait.minutes),
       notes,
-      people: { low: slot.low, high: slot.high },
-      capacity: slot.capacity,
-      predictedPeople: Number.isFinite(peoplePrediction) ? Math.max(0, Math.round(peoplePrediction)) : null,
+      demand: { low: slot.low, high: slot.high },
+      people: { low: Math.min(slot.low, capacity), high: Math.min(slot.high, capacity) },
+      capacity,
+      maxCapacity,
+      lifeguards,
+      atCapacity: slot.high > capacity,
+      predictedPeople: Number.isFinite(peoplePrediction)
+        ? Math.min(capacity, Math.max(0, Math.round(peoplePrediction)))
+        : null,
       inBy,
       pastClose: inBy >= day.close,
     };
@@ -247,24 +254,13 @@ export function daysToBuild(startYmd: string, lookaheadEndYmd: string): number {
   return Math.max(MIN_DAYS_TO_BUILD, daysBetween(startYmd, lookaheadEndYmd) + 2);
 }
 
-// Staff rule from the shift notes: 1 lifeguard per 40 people, and 4 lifeguards cover about 150.
-const PEOPLE_PER_LIFEGUARD = 40;
-const FOUR_LIFEGUARDS_COVER = 150;
-
-/** Lifeguards needed for this many people, or null if it is more than 4 lifeguards can cover. */
-export function lifeguardsNeeded(people: number): number | null {
-  if (people > FOUR_LIFEGUARDS_COVER) return null;
-  if (people > 3 * PEOPLE_PER_LIFEGUARD) return 4;
-  return Math.max(1, Math.ceil(people / PEOPLE_PER_LIFEGUARD));
-}
-
 export interface StaffSummary {
   /** The busiest staff range, and every slot that has it. */
   peak: { low: number; high: number; starts: number[] };
   /** Null when the people model is not loaded. */
   predictedPeak: { start: number; people: number } | null;
-  /** Slots whose staff range runs past their capacity, and by how much. */
-  overCapacity: { start: number; over: number }[];
+  /** Starts of the slots where lifeguards would be calling capacity. */
+  atCapacity: number[];
   /** The slot with the lowest middle of its staff range. */
   quietest: { start: number; low: number; high: number };
 }
@@ -289,9 +285,7 @@ export function staffSummary(timeline: DayTimeline): StaffSummary | null {
   return {
     peak: { low: peakLow, high: highest, starts: peakRows.filter((row) => row.people.low === peakLow).map((row) => row.start) },
     predictedPeak: predictedPeak ? { start: predictedPeak.start, people: predictedPeak.predictedPeople! } : null,
-    overCapacity: rows
-      .filter((row) => row.people.high > row.capacity)
-      .map((row) => ({ start: row.start, over: row.people.high - row.capacity })),
+    atCapacity: rows.filter((row) => row.atCapacity).map((row) => row.start),
     quietest: { start: quietest.start, low: quietest.people.low, high: quietest.people.high },
   };
 }

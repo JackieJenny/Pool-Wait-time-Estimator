@@ -129,9 +129,12 @@ def train(csv_path, out_dir, n_estimators: int = 150) -> dict:
     write_json(out_dir / "model.json", exported)
     write_json(out_dir / "parity_samples.json", parity_samples(model, holdout_rows), indent=1)
 
-    # People-count model, for the staff view. Baseline: the middle of the staff range.
+    # People-count model, for the staff view. Baseline: the middle of the staff range,
+    # capped at capacity like the staff view's "typical" figure.
     people_model = fit(train_rows, PEOPLE_TARGET, n_estimators)
-    staff_midpoint = (holdout_rows["staff_low"] + holdout_rows["staff_high"]) / 2
+    capped_low = holdout_rows[["staff_low", "capacity"]].min(axis=1)
+    capped_high = holdout_rows[["staff_high", "capacity"]].min(axis=1)
+    staff_midpoint = (capped_low + capped_high) / 2
     people_exported = export(people_model, {
         "maeModel": mae(PEOPLE_TARGET, people_model.predict(holdout_rows[FEATURES].to_numpy())),
         "maeStaffMidpoint": mae(PEOPLE_TARGET, staff_midpoint),

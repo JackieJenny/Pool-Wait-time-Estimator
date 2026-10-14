@@ -1,4 +1,4 @@
-import { CALENDAR, SCHEDULE, type Calendar, type DaySlot, type Pattern, type Slot } from "@/data";
+import { CALENDAR, SCHEDULE, type Calendar, type Pattern, type Slot } from "@/data";
 import { dowOf, toMinutes } from "./time";
 
 export type HolidayReason = "school-holiday" | "public-holiday" | "teacher-only";
@@ -16,7 +16,6 @@ export interface DayInfo {
   close: number;
   /** Closing early for lifeguard training. */
   earlyClose: boolean;
-  capacity: number;
   /** Why a Monday-to-Friday date uses the weekend pattern. */
   holidayReason?: HolidayReason;
 }
@@ -57,7 +56,6 @@ export function getDayInfo(ymd: string, calendar: Calendar = CALENDAR): DayInfo 
     open: toMinutes(hours.open),
     close: earlyClose ? trainingClose : normalClose,
     earlyClose,
-    capacity: SCHEDULE[pattern].capacity,
     ...(holidayReason && { holidayReason }),
   };
 }
@@ -68,19 +66,15 @@ export function getDayInfo(ymd: string, calendar: Calendar = CALENDAR): DayInfo 
  * A school-holiday weekday is open longer than the weekend slots cover, so the
  * weekday slots fill the early morning and the evening around them.
  */
-export function slotsForDay(day: DayInfo): DaySlot[] {
-  // A slot can set its own capacity; otherwise it has the capacity of the pattern it came from.
-  const withCapacity = (source: Pattern, slots: Slot[]): DaySlot[] =>
-    slots.map((slot) => ({ ...slot, capacity: slot.capacity ?? SCHEDULE[source].capacity }));
-
-  if (day.pattern === day.hoursPattern) return withCapacity(day.pattern, SCHEDULE[day.pattern].slots);
+export function slotsForDay(day: DayInfo): Slot[] {
+  if (day.pattern === day.hoursPattern) return SCHEDULE[day.pattern].slots;
 
   const weekendOpen = toMinutes(SCHEDULE.weekend.open);
   const weekendClose = toMinutes(SCHEDULE.weekend.close);
   const weekdaySlots = SCHEDULE.weekday.slots;
   return [
-    ...withCapacity("weekday", weekdaySlots.filter((slot) => toMinutes(slot.start) < weekendOpen)),
-    ...withCapacity("weekend", SCHEDULE.weekend.slots),
-    ...withCapacity("weekday", weekdaySlots.filter((slot) => toMinutes(slot.start) >= weekendClose)),
+    ...weekdaySlots.filter((slot) => toMinutes(slot.start) < weekendOpen),
+    ...SCHEDULE.weekend.slots,
+    ...weekdaySlots.filter((slot) => toMinutes(slot.start) >= weekendClose),
   ];
 }
