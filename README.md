@@ -76,7 +76,7 @@ Reception opens `/admin` on the desk tablet and types the staff PIN. The login l
   - Example: 24 waiting, with the last three headcounts averaging 10 spaces, is 45 minutes just after a headcount, and counts down until the next one.
   - Nobody waiting shows "Under 15 min".
 - **If a headcount is missed,** the website goes back to the model 30 minutes after the last update.
-- **Queue's gone: back to normal** ends it, and the website shows "No wait" until the end of the hour.
+- **Capacity dropped back to normal** ends it, and the website shows "No wait" until the end of the hour.
 
 The public page shows "Updated by reception at …" for these waits, refreshes itself each minute, and never shows them in the demo view (`?at=`, `?date=`).
 
