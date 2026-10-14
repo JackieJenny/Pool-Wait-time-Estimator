@@ -4,24 +4,24 @@ import { useState } from "react";
 import { formatTime } from "@/lib/time";
 import type { TimelineRow } from "@/lib/timeline";
 
-// How many people 1-4 lifeguards on poolside cover, from the shift notes. Drawn as dotted lines.
-const LIFEGUARD_STEPS = [
-  { people: 40, guards: 1 },
-  { people: 80, guards: 2 },
-  { people: 120, guards: 3 },
-  { people: 150, guards: 4 },
-];
-const TICK_STEP = 40;
+const TICK_STEP = 50;
 
 // Chart geometry in SVG units; the SVG scales to the container's width.
 const WIDTH = 340;
-const HEIGHT = 210;
-const PAD = { top: 10, right: 30, bottom: 24, left: 30 };
+const HEIGHT = 200;
+const PAD = { top: 14, right: 4, bottom: 22, left: 26 };
 const PLOT_W = WIDTH - PAD.left - PAD.right;
 const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
+const BAR_GAP = 0.2;
 
 function range(low: number, high: number): string {
   return low === high ? String(low) : `${low}–${high}`;
+}
+
+/** People shown for an hour: full when capacity is called, else the prediction or the middle of the staff range. */
+function peopleFor(row: TimelineRow): number {
+  if (row.atCapacity) return row.capacity;
+  return row.predictedPeople ?? Math.round((row.people.low + row.people.high) / 2);
 }
 
 interface PeopleChartProps {
@@ -30,43 +30,31 @@ interface PeopleChartProps {
   scaleMax: number;
 }
 
-/** People in the Leisure pool through the day, against capacity. */
+/** How full the Leisure pool is each hour: a bar filled up to its capacity. */
 export function PeopleChart({ rows, scaleMax }: PeopleChartProps) {
   const [active, setActive] = useState<number | null>(null);
   if (rows.length === 0) return null;
 
-  const dayStart = rows[0].start;
-  const dayEnd = rows.at(-1)!.end;
-  const x = (minutes: number) => PAD.left + ((minutes - dayStart) / (dayEnd - dayStart)) * PLOT_W;
+  const slotW = PLOT_W / rows.length;
+  const barW = slotW * (1 - BAR_GAP);
+  const barX = (index: number) => PAD.left + index * slotW + (slotW - barW) / 2;
   const y = (people: number) => PAD.top + PLOT_H - (Math.min(people, scaleMax) / scaleMax) * PLOT_H;
-  const mid = (row: TimelineRow) => x((row.start + row.end) / 2);
-
-  const band = [
-    ...rows.map((row) => `${mid(row)},${y(row.people.high)}`),
-    ...[...rows].reverse().map((row) => `${mid(row)},${y(row.people.low)}`),
-  ].join(" ");
-  const predicted = rows.filter((row) => row.predictedPeople !== null);
-  const stepPath = (value: (row: TimelineRow) => number) =>
-    rows.map((row, index) => `${index === 0 ? "M" : "L"}${x(row.start)},${y(value(row))} L${x(row.end)},${y(value(row))}`).join(" ");
-  const showMax = rows.some((row) => row.maxCapacity > row.capacity);
 
   const ticks = Array.from({ length: Math.floor(scaleMax / TICK_STEP) + 1 }, (_, index) => index * TICK_STEP);
-  // Label every other slot on the time axis so the labels never collide on a phone.
-  const timeLabels = rows.filter((_, index) => index % 2 === 0);
   const activeRow = active === null ? null : rows[active];
 
   return (
     <figure className="mt-4">
-      <figcaption className="text-sm font-medium">People in the Leisure pool, against capacity</figcaption>
+      <figcaption className="text-sm font-medium">How full the Leisure pool is</figcaption>
 
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="mt-2 w-full touch-manipulation select-none"
         role="img"
-        aria-label="Line chart of people in the Leisure pool by time, with capacity. The table below has the same numbers."
+        aria-label="Bar chart of people in the Leisure pool each hour, against that hour's capacity. The table below has the same numbers."
         onMouseLeave={() => setActive(null)}
       >
-        {/* People axis: recessive gridlines and labels. */}
+        {/* People axis: a few recessive gridlines. */}
         {ticks.map((tick) => (
           <g key={tick}>
             <line x1={PAD.left} x2={WIDTH - PAD.right} y1={y(tick)} y2={y(tick)} className="stroke-line" strokeWidth={tick === 0 ? 1 : 0.5} />
@@ -76,73 +64,51 @@ export function PeopleChart({ rows, scaleMax }: PeopleChartProps) {
           </g>
         ))}
 
-        {/* Lifeguard levels. */}
-        {LIFEGUARD_STEPS.filter((step) => step.people <= scaleMax).map((step) => (
-          <g key={step.people}>
-            <line
-              x1={PAD.left}
-              x2={WIDTH - PAD.right}
-              y1={y(step.people)}
-              y2={y(step.people)}
-              className="stroke-muted"
-              strokeWidth={0.75}
-              strokeDasharray="1.5 2.5"
-            />
-            <text x={WIDTH - PAD.right + 4} y={y(step.people)} dy="0.32em" className="fill-muted text-[8px]">
-              {step.guards} LG
+        {rows.map((row, index) => {
+          const people = peopleFor(row);
+          const x = barX(index);
+          const dimmed = active !== null && active !== index;
+          return (
+            <g key={row.start} className={dimmed ? "opacity-50" : undefined}>
+              {/* Track: this hour's capacity. */}
+              <rect x={x} y={y(row.capacity)} width={barW} height={y(0) - y(row.capacity)} rx={2} className="fill-line" />
+              {/* Fill: people in the pool. */}
+              <rect
+                x={x}
+                y={y(people)}
+                width={barW}
+                height={y(0) - y(people)}
+                rx={2}
+                className={row.atCapacity ? "fill-bar-long" : "fill-accent"}
+              />
+              <text
+                x={x + barW / 2}
+                y={y(row.capacity) - 3}
+                textAnchor="middle"
+                className={`text-[8px] tabular-nums ${row.atCapacity ? "fill-band-long-ink font-semibold" : "fill-muted"}`}
+              >
+                {people}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Time axis: every other hour so the labels never collide on a phone. */}
+        {rows.map((row, index) =>
+          index % 2 === 0 ? (
+            <text key={row.start} x={barX(index) + barW / 2} y={HEIGHT - 8} textAnchor="middle" className="fill-muted text-[9px]">
+              {row.label}
             </text>
-          </g>
-        ))}
-
-        {/* In-pool range from the staff estimate. */}
-        <polygon points={band} className="fill-accent/20 stroke-accent/40" strokeWidth={0.75} strokeLinejoin="round" />
-
-        {/* Capacity, and the most it could be with every possible lifeguard. */}
-        {showMax && (
-          <path d={stepPath((row) => row.maxCapacity)} className="fill-none stroke-muted" strokeWidth={1.5} strokeDasharray="4 3" />
-        )}
-        <path d={stepPath((row) => row.capacity)} className="fill-none stroke-foreground" strokeWidth={2} strokeLinejoin="round" />
-
-        {/* Predicted count. */}
-        {predicted.length > 1 && (
-          <polyline
-            points={predicted.map((row) => `${mid(row)},${y(row.predictedPeople!)}`).join(" ")}
-            className="fill-none stroke-accent"
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        )}
-        {predicted.map((row) => (
-          <circle key={row.start} cx={mid(row)} cy={y(row.predictedPeople!)} r={3} className="fill-accent stroke-surface" strokeWidth={1.5} />
-        ))}
-
-        {/* Hours where lifeguards would call capacity. */}
-        {rows
-          .filter((row) => row.atCapacity)
-          .map((row) => (
-            <circle key={row.start} cx={mid(row)} cy={y(row.capacity)} r={4.5} className="fill-bar-long stroke-surface" strokeWidth={1.5} />
-          ))}
-
-        {/* Time axis. */}
-        {timeLabels.map((row) => (
-          <text key={row.start} x={mid(row)} y={HEIGHT - 8} textAnchor="middle" className="fill-muted text-[9px]">
-            {row.label}
-          </text>
-        ))}
-
-        {/* Crosshair for the hovered or tapped hour. */}
-        {activeRow && (
-          <line x1={mid(activeRow)} x2={mid(activeRow)} y1={PAD.top} y2={PAD.top + PLOT_H} className="stroke-foreground/40" strokeWidth={1} />
+          ) : null,
         )}
 
-        {/* Hit targets: a full-height strip per hour, larger than any mark. */}
+        {/* Hit targets: a full-height strip per hour, larger than any bar. */}
         {rows.map((row, index) => (
           <rect
             key={row.start}
-            x={x(row.start)}
+            x={PAD.left + index * slotW}
             y={PAD.top}
-            width={x(row.end) - x(row.start)}
+            width={slotW}
             height={PLOT_H}
             fill="transparent"
             onMouseEnter={() => setActive(index)}
@@ -162,36 +128,19 @@ export function PeopleChart({ rows, scaleMax }: PeopleChartProps) {
             {activeRow.atCapacity && <span className="font-semibold text-band-long-ink"> · capacity called</span>}
           </>
         ) : (
-          <span className="text-muted">Hover over or tap a time to see its numbers.</span>
+          <span className="text-muted">Hover over or tap an hour to see its numbers.</span>
         )}
       </p>
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-sm border border-accent/40 bg-accent/20" /> In the pool
-          (staff estimate)
+          <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-sm bg-accent" /> People in the pool (predicted)
         </span>
         <span className="flex items-center gap-1.5">
-          <svg aria-hidden="true" viewBox="0 0 16 8" className="h-2 w-4">
-            <line x1="0" y1="4" x2="16" y2="4" className="stroke-accent" strokeWidth="2" />
-            <circle cx="8" cy="4" r="2.5" className="fill-accent" />
-          </svg>
-          Predicted
+          <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-sm bg-line" /> Room left before capacity
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-0.5 w-4 bg-foreground" /> Capacity
-        </span>
-        {showMax && (
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="inline-block w-4 border-t-2 border-dashed border-muted" /> Max with most lifeguards
-          </span>
-        )}
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-bar-long" /> Capacity called
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block w-4 border-t border-dotted border-muted" /> Lifeguards (LG) on poolside: 1
-          covers 40, 2 cover 80, 3 cover 120, 4 cover 150
+          <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-sm bg-bar-long" /> Capacity called
         </span>
       </div>
     </figure>
