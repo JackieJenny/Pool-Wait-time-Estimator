@@ -15,7 +15,12 @@ export interface Slot {
   plus?: boolean;
   rock?: boolean;
   adults?: boolean;
+  /** Overrides the pattern's capacity for this slot. */
+  capacity?: number;
 }
+
+/** A slot on a particular day, with the capacity that applies to it. */
+export type DaySlot = Slot & { capacity: number };
 
 export interface PatternSchedule {
   open: string;

@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { WaitBoard } from "@/components/WaitBoard";
 import { CALENDAR } from "@/data";
-import { loadModel } from "@/lib/loadModel";
+import { loadModel, loadPeopleModel } from "@/lib/loadModel";
 import { aucklandNow, parseDemoDate, parseDemoTime } from "@/lib/time";
 import { buildDays, daysToBuild } from "@/lib/timeline";
 import { getLiveOverride } from "@/lib/waitSources";
@@ -19,11 +19,12 @@ export default async function Page({ searchParams }: PageProps<"/">) {
   const demoYmd = parseDemoDate(params.date);
 
   const model = loadModel();
+  const peopleModel = loadPeopleModel();
   const [forecast, live] = await Promise.all([fetchForecast(), getLiveOverride()]);
   const { ymd } = aucklandNow(new Date());
   // Every day up to the calendar's last date, so switching dates needs no further loading.
   const startYmd = demoYmd ?? ymd;
-  const days = buildDays(startYmd, daysToBuild(startYmd, CALENDAR.lookaheadEnd), { model, forecast });
+  const days = buildDays(startYmd, daysToBuild(startYmd, CALENDAR.lookaheadEnd), { model, peopleModel, forecast });
 
   return (
     <WaitBoard

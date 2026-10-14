@@ -79,7 +79,10 @@ def generate(start: str, end: str, seed: int) -> pd.DataFrame:
                 "early_close": int(info["early_close"]),
                 "temp_c": temp_c,
                 "rain_mm": rain_mm,
-                "people": int(round(min(max(people, 0), info["capacity"] * 1.1))),
+                "people": int(round(min(max(people, 0), slot["capacity"] * 1.1))),
+                "staff_low": slot["low"],
+                "staff_high": slot["high"],
+                "capacity": slot["capacity"],
                 "staff_wait": slot["wait"],
                 "wait_min": round(max(wait, 0.0), 1),
             })

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import rawModel from "@/ml/model/model.json";
 import samples from "@/ml/model/parity_samples.json";
 import { getDayInfo } from "./dayType";
-import { loadModel } from "./loadModel";
+import peopleSamples from "@/ml/model/people_parity_samples.json";
+import { loadModel, loadPeopleModel } from "./loadModel";
 import { buildFeatures, FEATURES, parseModel, predict } from "./model";
 
 describe("predict", () => {
@@ -49,5 +50,17 @@ describe("buildFeatures", () => {
   });
   it("builds inputs for a Saturday", () => {
     expect(buildFeatures(getDayInfo("2026-10-17"), 660, { tempC: 25, rainMm: 1.2 })).toEqual([5, 11, 1, 0, 25, 1.2]);
+  });
+});
+
+describe("people model", () => {
+  it("loads and matches the Python predictions for every parity sample", () => {
+    const model = loadPeopleModel();
+    expect(model).not.toBeNull();
+    expect(peopleSamples.length).toBeGreaterThan(50);
+    const mismatches = peopleSamples.filter(
+      (sample) => Math.abs(predict(model!, sample.features) - sample.prediction) >= 0.01,
+    );
+    expect(mismatches).toEqual([]);
   });
 });

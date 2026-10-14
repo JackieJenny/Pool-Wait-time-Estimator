@@ -70,4 +70,10 @@ describe("slotsForDay", () => {
     expect(slots[6]).toMatchObject({ start: "12:00", low: 140, high: 160, wait: 60 }); // weekend daytime
     expect(slots[13]).toMatchObject({ start: "19:00", adults: true, wait: 0 }); // weekday adults-only evening
   });
+  it("gives each slot the capacity of the pattern it came from", () => {
+    const holiday = slotsForDay(getDayInfo("2026-10-01"));
+    expect([holiday[1].capacity, holiday[6].capacity, holiday[13].capacity]).toEqual([120, 150, 120]);
+    expect(slotsForDay(getDayInfo("2026-10-14")).every((slot) => slot.capacity === 120)).toBe(true);
+    expect(slotsForDay(getDayInfo("2026-10-17")).every((slot) => slot.capacity === 150)).toBe(true);
+  });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR } from "@/data";
-import { loadModel } from "./loadModel";
-import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, daysToBuild, peakBand, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
+import { loadModel, loadPeopleModel } from "./loadModel";
+import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, daysToBuild, lifeguardsNeeded, staffSummary, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
 
 // No model and no forecast: waits come from the staff table.
 const ctx: BuildContext = { model: null, forecast: {} };
@@ -236,17 +236,6 @@ describe("daysToBuild", () => {
   });
 });
 
-describe("peakBand", () => {
-  it("is the band of the day's longest wait", () => {
-    expect(peakBand(buildDayTimeline("2026-10-17", ctx))).toBe("long");
-    expect(peakBand(buildDayTimeline("2026-10-13", ctx))).toBe("short");
-  });
-  it("is null on a closed day", () => {
-    const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed" } };
-    expect(peakBand(buildDayTimeline("2026-10-17", { ...ctx, calendar }))).toBeNull();
-  });
-});
-
 describe("forecastWeather", () => {
   it("is true when the forecast covers the day", () => {
     const forecast = { "2026-10-17T12": { tempC: 18, rainMm: 0 } };
@@ -255,5 +244,61 @@ describe("forecastWeather", () => {
   it("is false when the day is beyond the forecast", () => {
     const forecast = { "2026-10-16T12": { tempC: 18, rainMm: 0 } };
     expect(buildDayTimeline("2026-11-20", { ...ctx, forecast }).forecastWeather).toBe(false);
+  });
+});
+
+describe("people per slot", () => {
+  it("gives each row its slot capacity", () => {
+    const holiday = buildDayTimeline("2026-10-01", ctx);
+    expect(holiday.rows.find((row) => row.start === 420)!.capacity).toBe(120);
+    expect(holiday.rows.find((row) => row.start === 720)!.capacity).toBe(150);
+  });
+  it("has no predicted count without the people model", () => {
+    expect(buildDayTimeline("2026-10-17", ctx).rows.every((row) => row.predictedPeople === null)).toBe(true);
+  });
+  it("predicts a whole number of people with the people model", () => {
+    const saturday = buildDayTimeline("2026-10-17", { ...ctx, peopleModel: loadPeopleModel() });
+    for (const row of saturday.rows) {
+      expect(Number.isInteger(row.predictedPeople)).toBe(true);
+      expect(row.predictedPeople).toBeGreaterThanOrEqual(0);
+    }
+    // Broadly in line with staff: noon Saturday is far busier than 8am.
+    const at = (start: number) => saturday.rows.find((row) => row.start === start)!.predictedPeople!;
+    expect(at(720)).toBeGreaterThan(at(480) + 30);
+    expect(at(720)).toBeGreaterThan(120);
+  });
+});
+
+describe("lifeguardsNeeded", () => {
+  it("uses one lifeguard per 40 people, and 4 for up to 150", () => {
+    expect([0, 30, 40, 41, 80, 120, 121, 150].map(lifeguardsNeeded)).toEqual([1, 1, 1, 2, 2, 3, 4, 4]);
+  });
+  it("returns null above what 4 lifeguards can cover", () => {
+    expect(lifeguardsNeeded(151)).toBeNull();
+  });
+});
+
+describe("staffSummary", () => {
+  it("summarises a busy Saturday", () => {
+    const summary = staffSummary(buildDayTimeline("2026-10-17", ctx))!;
+    expect(summary.peak).toEqual({ low: 140, high: 160, starts: [660, 720] });
+    expect(summary.overCapacity).toEqual([
+      { start: 660, over: 10 },
+      { start: 720, over: 10 },
+    ]);
+    expect(summary.quietest).toEqual({ start: 1080, low: 40, high: 100 });
+    expect(summary.predictedPeak).toBeNull();
+  });
+  it("includes the predicted peak when the people model is loaded", () => {
+    const summary = staffSummary(buildDayTimeline("2026-10-17", { ...ctx, peopleModel: loadPeopleModel() }))!;
+    expect(summary.predictedPeak!.people).toBeGreaterThan(120);
+    expect([660, 720, 900, 960]).toContain(summary.predictedPeak!.start);
+  });
+  it("finds no over-capacity slots on a term-time weekday", () => {
+    expect(staffSummary(buildDayTimeline("2026-10-14", ctx))!.overCapacity).toEqual([]);
+  });
+  it("is null on a closed day", () => {
+    const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed" } };
+    expect(staffSummary(buildDayTimeline("2026-10-17", { ...ctx, calendar }))).toBeNull();
   });
 });

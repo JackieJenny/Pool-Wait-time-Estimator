@@ -63,15 +63,20 @@ def day_info(day: date, config: dict) -> dict:
 def slots_for_day(pattern: str, hours_pattern: str, config: dict) -> list:
     """The day's slots before any early close. Mirrors slotsForDay in lib/dayType.ts."""
     schedule = config["schedule"]
+
+    def with_capacity(source: str, slots: list) -> list:
+        # A slot can set its own capacity; otherwise it has its pattern's.
+        return [{**slot, "capacity": slot.get("capacity", schedule[source]["capacity"])} for slot in slots]
+
     if pattern == hours_pattern:
-        return schedule[pattern]["slots"]
+        return with_capacity(pattern, schedule[pattern]["slots"])
 
     # Weekend crowds on weekday hours: weekday slots fill the early morning and evening.
     weekend_open = to_minutes(schedule["weekend"]["open"])
     weekend_close = to_minutes(schedule["weekend"]["close"])
     weekday_slots = schedule["weekday"]["slots"]
     return (
-        [slot for slot in weekday_slots if to_minutes(slot["start"]) < weekend_open]
-        + schedule["weekend"]["slots"]
-        + [slot for slot in weekday_slots if to_minutes(slot["start"]) >= weekend_close]
+        with_capacity("weekday", [slot for slot in weekday_slots if to_minutes(slot["start"]) < weekend_open])
+        + with_capacity("weekend", schedule["weekend"]["slots"])
+        + with_capacity("weekday", [slot for slot in weekday_slots if to_minutes(slot["start"]) >= weekend_close])
     )

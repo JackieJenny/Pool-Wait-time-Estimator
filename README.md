@@ -8,9 +8,9 @@ It is an **estimate, not a live count**. The page says so to visitors.
 
 1. **If you arrive now:** the estimated wait and roughly when they would get in. Tapping any time below switches this to "if you arrive at 3pm".
 2. **Wait times by time of day** for today and each of the next 6 days: a bar chart showing the shape of the day, then the list of times.
-3. **More dates:** a calendar up to the look-ahead end date (`lookaheadEnd` in `data/calendar.json`, currently 31 December 2026). Each date is coloured by its longest expected wait. Beyond the 8-day forecast, the model uses typical weather for the time of year, and the page says so.
+3. **More dates:** a calendar up to the look-ahead end date (`lookaheadEnd` in `data/calendar.json`, currently 31 December 2026). Beyond the 8-day forecast, the model uses typical weather for the time of year, and the page says so.
 4. **Shortest wait today**, and a yellow notice on days with long waits saying why: weekend, school holidays, public holiday, or hot or wet weather in the forecast.
-5. **How busy is it?** A collapsed section with the usual number of people. This is secondary; the wait is the focus.
+5. **Staff view: customer numbers** (internal, collapsed at the bottom, shown on the same page for the demo): busiest and quietest times, slots over capacity, the predicted peak, a chart of each slot's staff range against its capacity and lifeguard levels, and a table with the staff range, typical and predicted count, capacity, load and lifeguards needed. The wait stays the focus for visitors.
 
 All times are Auckland time, whatever the visitor's device is set to.
 
@@ -42,7 +42,7 @@ On held-out synthetic data the model and the staff table are about equally accur
 
 ### Moving to real data
 
-1. Log real observations with the same columns as `ml/data/synthetic_observations.csv`: `date, dow, hour, weekend_pattern, early_close, temp_c, rain_mm, people, staff_wait, wait_min`.
+1. Log real observations with the same columns as `ml/data/synthetic_observations.csv`: `date, dow, hour, weekend_pattern, early_close, temp_c, rain_mm, people, staff_low, staff_high, capacity, staff_wait, wait_min`.
 2. Point `ml/train.py` at that file and run it.
 3. Commit the new `ml/model/model.json`.
 
@@ -98,7 +98,13 @@ npm test
 
 On macOS or Linux use `ml/.venv/bin/python`.
 
-`train.py` writes `ml/model/model.json` (the trees the website evaluates) and `ml/model/parity_samples.json` (used by `npm test` to check the website's predictions match Python's). Commit both.
+`train.py` trains two models on the same inputs and writes four files. Commit all four.
+
+- `ml/model/model.json`: the wait model.
+- `ml/model/people_model.json`: the people-count model for the staff view.
+- `ml/model/parity_samples.json` and `ml/model/people_parity_samples.json`: used by `npm test` to check the website's predictions match Python's.
+
+The people model is as accurate as the middle of the staff range on held-out synthetic data (average error 8.9 against 8.8 people), as expected when the data is generated from those ranges. It shows the pipeline works; real head counts are what would make it useful.
 
 ## How it fits together
 

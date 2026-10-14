@@ -18,8 +18,12 @@ export interface TimelineRow {
   wait: WaitEstimate;
   band: WaitBand;
   tags: Tag[];
-  /** Usual number of people, from staff. Shown only in the busy section. */
+  /** Usual number of people, from staff. Shown only in the staff view. */
   people: { low: number; high: number };
+  /** The most people this slot is staffed for. */
+  capacity: number;
+  /** People-count model prediction, or null when that model is not loaded. */
+  predictedPeople: number | null;
   /** When someone arriving at the start of the row would get in. */
   inBy: number;
   pastClose: boolean;
@@ -51,6 +55,8 @@ const WET_ABOVE_MM = 0.2;
 export interface BuildContext {
   /** null means the model file failed validation; waits then come from the staff table. */
   model: ModelFile | null;
+  /** The people-count model for the staff view; omitted or null leaves predictions out. */
+  peopleModel?: ModelFile | null;
   forecast: Forecast;
   calendar?: Calendar;
 }
@@ -102,9 +108,9 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
     const start = toMinutes(slot.start);
     const end = index + 1 < slots.length ? toMinutes(slots[index + 1].start) : day.close;
 
-    const modelMinutes = ctx.model
-      ? predict(ctx.model, buildFeatures(day, start, weatherAt(ctx.forecast, ymd, start)))
-      : null;
+    const features = buildFeatures(day, start, weatherAt(ctx.forecast, ymd, start));
+    const modelMinutes = ctx.model ? predict(ctx.model, features) : null;
+    const peoplePrediction = ctx.peopleModel ? predict(ctx.peopleModel, features) : NaN;
     const wait = resolveWait({ slot, modelMinutes, live: null });
 
     const tags: Tag[] = [];
@@ -121,6 +127,8 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
       band: waitBand(wait.minutes),
       tags,
       people: { low: slot.low, high: slot.high },
+      capacity: slot.capacity,
+      predictedPeople: Number.isFinite(peoplePrediction) ? Math.max(0, Math.round(peoplePrediction)) : null,
       inBy,
       pastClose: inBy >= day.close,
     };
@@ -200,8 +208,51 @@ export function daysToBuild(startYmd: string, lookaheadEndYmd: string): number {
   return Math.max(MIN_DAYS_TO_BUILD, daysBetween(startYmd, lookaheadEndYmd) + 2);
 }
 
-/** The band of the day's longest wait, for colouring the calendar. Null on a closed day. */
-export function peakBand(timeline: DayTimeline): WaitBand | null {
-  if (timeline.rows.length === 0) return null;
-  return waitBand(Math.max(...timeline.rows.map((row) => row.wait.minutes)));
+// Staff rule from the shift notes: 1 lifeguard per 40 people, and 4 lifeguards cover about 150.
+const PEOPLE_PER_LIFEGUARD = 40;
+const FOUR_LIFEGUARDS_COVER = 150;
+
+/** Lifeguards needed for this many people, or null if it is more than 4 lifeguards can cover. */
+export function lifeguardsNeeded(people: number): number | null {
+  if (people > FOUR_LIFEGUARDS_COVER) return null;
+  if (people > 3 * PEOPLE_PER_LIFEGUARD) return 4;
+  return Math.max(1, Math.ceil(people / PEOPLE_PER_LIFEGUARD));
+}
+
+export interface StaffSummary {
+  /** The busiest staff range, and every slot that has it. */
+  peak: { low: number; high: number; starts: number[] };
+  /** Null when the people model is not loaded. */
+  predictedPeak: { start: number; people: number } | null;
+  /** Slots whose staff range runs past their capacity, and by how much. */
+  overCapacity: { start: number; over: number }[];
+  /** The slot with the lowest middle of its staff range. */
+  quietest: { start: number; low: number; high: number };
+}
+
+/** Headline numbers for the staff view. Null on a closed day. */
+export function staffSummary(timeline: DayTimeline): StaffSummary | null {
+  const { rows } = timeline;
+  if (rows.length === 0) return null;
+
+  const highest = Math.max(...rows.map((row) => row.people.high));
+  const peakRows = rows.filter((row) => row.people.high === highest);
+  const peakLow = Math.max(...peakRows.map((row) => row.people.low));
+
+  const middle = (row: TimelineRow) => (row.people.low + row.people.high) / 2;
+  const quietest = rows.reduce((best, row) => (middle(row) < middle(best) ? row : best));
+
+  const predicted = rows.filter((row) => row.predictedPeople !== null);
+  const predictedPeak = predicted.length
+    ? predicted.reduce((best, row) => (row.predictedPeople! > best.predictedPeople! ? row : best))
+    : null;
+
+  return {
+    peak: { low: peakLow, high: highest, starts: peakRows.filter((row) => row.people.low === peakLow).map((row) => row.start) },
+    predictedPeak: predictedPeak ? { start: predictedPeak.start, people: predictedPeak.predictedPeople! } : null,
+    overCapacity: rows
+      .filter((row) => row.people.high > row.capacity)
+      .map((row) => ({ start: row.start, over: row.people.high - row.capacity })),
+    quietest: { start: quietest.start, low: quietest.people.low, high: quietest.people.high },
+  };
 }

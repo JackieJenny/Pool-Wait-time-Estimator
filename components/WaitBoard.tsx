@@ -12,7 +12,7 @@ import {
   type DayTimeline,
 } from "@/lib/timeline";
 import { formatWait, type LiveOverride } from "@/lib/waitSources";
-import { BusySection } from "./BusySection";
+import { StaffSection } from "./StaffSection";
 import { CalendarPanel } from "./CalendarPanel";
 import { DayPicker } from "./DayPicker";
 import { DayStrip } from "./DayStrip";
@@ -194,7 +194,7 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
         />
       </section>
 
-      <BusySection timeline={selected} />
+      <StaffSection timeline={selected} />
       <PageFooter timeline={selected} modelActive={modelActive} />
     </main>
   );
