@@ -1,7 +1,7 @@
 import { formatTime } from "@/lib/time";
 import { staffSummary, type DayTimeline, type TimelineRow } from "@/lib/timeline";
 
-// The lifeguard steps from the shift notes, drawn as gridlines on the chart.
+// How many people 1-4 lifeguards on poolside cover, from the shift notes. Drawn as dotted lines on the chart.
 const LIFEGUARD_STEPS = [
   { people: 40, guards: 1 },
   { people: 80, guards: 2 },
@@ -9,6 +9,8 @@ const LIFEGUARD_STEPS = [
   { people: 150, guards: 4 },
 ];
 const SCALE_STEP = 20;
+// People-axis labels every 40.
+const TICK_STEP = 40;
 
 /** "120–140", or just "120" when the pool is full all hour. */
 function range(low: number, high: number): string {
@@ -31,6 +33,7 @@ function SummaryTile({ label, value, detail }: { label: string; value: string; d
 
 function RangeChart({ rows, scaleMax }: { rows: TimelineRow[]; scaleMax: number }) {
   const percent = (people: number) => `${(Math.min(people, scaleMax) / scaleMax) * 100}%`;
+  const ticks = Array.from({ length: Math.floor(scaleMax / TICK_STEP) + 1 }, (_, index) => index * TICK_STEP);
 
   return (
     <figure className="mt-4">
@@ -38,13 +41,7 @@ function RangeChart({ rows, scaleMax }: { rows: TimelineRow[]; scaleMax: number 
 
       <div className="mt-2 grid grid-cols-[3.25rem_1fr_2.5rem] gap-x-2 text-[10px] text-muted">
         <span />
-        <span className="relative h-4" aria-hidden="true">
-          {LIFEGUARD_STEPS.map((step) => (
-            <span key={step.people} className="absolute -translate-x-1/2" style={{ left: percent(step.people) }}>
-              {step.guards}LG
-            </span>
-          ))}
-        </span>
+        <span />
         <span className="text-right">Pred.</span>
       </div>
 
@@ -69,8 +66,13 @@ function RangeChart({ rows, scaleMax }: { rows: TimelineRow[]; scaleMax: number 
                   />
                 ))}
                 <span
-                  className={`absolute inset-y-1.5 min-w-1 rounded ${row.atCapacity ? "bg-bar-long" : "bg-accent"}`}
-                  style={{ left: percent(low), width: percent(high - low) }}
+                  className={`absolute inset-y-1.5 rounded ${row.atCapacity ? "bg-bar-long" : "bg-accent"}`}
+                  style={
+                    // A full hour is a single number: draw a short block ending at it, so it stays visible.
+                    low === high
+                      ? { left: `calc(${percent(high)} - 10px)`, width: "10px" }
+                      : { left: percent(low), width: percent(high - low) }
+                  }
                 />
                 {row.maxCapacity > row.capacity && (
                   <span
@@ -95,6 +97,23 @@ function RangeChart({ rows, scaleMax }: { rows: TimelineRow[]; scaleMax: number 
         })}
       </ul>
 
+      <div className="mt-1 grid grid-cols-[3.25rem_1fr_2.5rem] gap-x-2 text-[10px] text-muted" aria-hidden="true">
+        <span />
+        <span className="relative h-4 border-t border-line">
+          {ticks.map((tick) => (
+            <span
+              key={tick}
+              className={`absolute top-0.5 tabular-nums ${tick === 0 ? "" : "-translate-x-1/2"}`}
+              style={{ left: percent(tick) }}
+            >
+              {tick}
+            </span>
+          ))}
+        </span>
+        <span />
+      </div>
+      <p className="text-center text-[10px] text-muted">Number of people</p>
+
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded bg-accent" /> In the pool (staff estimate)
@@ -111,7 +130,10 @@ function RangeChart({ rows, scaleMax }: { rows: TimelineRow[]; scaleMax: number 
         <span className="flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-foreground" /> Predicted
         </span>
-        <span>Dotted lines: people 1–4 Leisure lifeguards (LG) cover</span>
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="inline-block h-3.5 border-l border-dotted border-muted" /> Lifeguards on
+          poolside: 1 covers 40, 2 cover 80, 3 cover 120, 4 cover 150
+        </span>
       </div>
     </figure>
   );
@@ -120,7 +142,7 @@ function RangeChart({ rows, scaleMax }: { rows: TimelineRow[]; scaleMax: number 
 function DetailTable({ rows }: { rows: TimelineRow[] }) {
   return (
     <div className="mt-4 overflow-x-auto rounded-lg border border-line">
-      <table className="w-full min-w-[40rem] border-collapse text-left text-xs tabular-nums">
+      <table className="w-full min-w-[40rem] border-collapse whitespace-nowrap text-left text-xs tabular-nums">
         <caption className="sr-only">People, capacity and lifeguards by time</caption>
         <thead className="bg-background text-muted">
           <tr>
@@ -162,7 +184,7 @@ function DetailTable({ rows }: { rows: TimelineRow[] }) {
                   {leisure} of {expected}
                   {extra > 0 && <span className="text-muted"> (max {max})</span>}
                 </td>
-                <td className={`px-2 py-1.5 ${row.atCapacity ? "text-band-long-ink" : "text-muted"}`}>
+                <td className={`min-w-56 whitespace-normal px-2 py-1.5 ${row.atCapacity ? "text-band-long-ink" : "text-muted"}`}>
                   {notes.join(" · ")}
                 </td>
               </tr>
