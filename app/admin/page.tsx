@@ -21,12 +21,16 @@ async function loadDashboard(nowMs: number) {
   const { ymd, minutes } = aucklandNow(new Date(nowMs));
   const forecast = await fetchForecast();
   const today = buildDayTimeline(ymd, { model: loadModel(), forecast });
+  // Start of the hour on the website (the timeline slot, or the clock hour while closed): a confirmation lasts until it ends.
+  const open = currentStatus([today], ymd, minutes);
+  const slotStart = open.kind === "open" ? open.row.start : minutes - (minutes % 60);
+  const slotStartMs = nowMs - (nowMs % 60_000) - (minutes - slotStart) * 60_000;
   try {
     const state = (await getStore().getJson<ReceptionState>(STATE_KEY)) ?? INITIAL_STATE;
     const live = liveOverride(state, nowMs);
-    return { state, live, status: currentStatus([today], ymd, minutes, live), storeError: false };
+    return { state, live, status: currentStatus([today], ymd, minutes, live), slotStartMs, storeError: false };
   } catch {
-    return { state: INITIAL_STATE, live: null, status: currentStatus([today], ymd, minutes), storeError: true };
+    return { state: INITIAL_STATE, live: null, status: open, slotStartMs, storeError: true };
   }
 }
 
@@ -35,6 +39,15 @@ export default async function AdminPage() {
   if (!(await isStaff())) return <PinForm />;
 
   const renderedAt = new Date().getTime();
-  const { state, live, status, storeError } = await loadDashboard(renderedAt);
-  return <ReceptionDashboard status={status} live={live} state={state} nowMs={renderedAt} storeError={storeError} />;
+  const { state, live, status, slotStartMs, storeError } = await loadDashboard(renderedAt);
+  return (
+    <ReceptionDashboard
+      status={status}
+      live={live}
+      state={state}
+      nowMs={renderedAt}
+      slotStartMs={slotStartMs}
+      storeError={storeError}
+    />
+  );
 }

@@ -57,9 +57,17 @@ export interface ReceptionState {
   /** When reception last cleared the wait (or ended a queue), and until when "No wait" holds. */
   clearedAtMs: number | null;
   clearedUntilMs: number | null;
+  /** When reception last tapped Looks right. Older saved states may not have it. */
+  confirmedAtMs?: number | null;
 }
 
-export const INITIAL_STATE: ReceptionState = { mode: "normal", rounds: [], clearedAtMs: null, clearedUntilMs: null };
+export const INITIAL_STATE: ReceptionState = {
+  mode: "normal",
+  rounds: [],
+  clearedAtMs: null,
+  clearedUntilMs: null,
+  confirmedAtMs: null,
+};
 
 export type ReceptionAction =
   | { kind: "confirm" }
@@ -106,18 +114,18 @@ export function applyAction(
   const normal = state.mode === "normal";
   switch (action.kind) {
     case "confirm":
-      return normal ? state : null;
+      return normal ? { ...state, confirmedAtMs: nowMs } : null;
     case "clear":
-      return normal ? { ...state, clearedAtMs: nowMs, clearedUntilMs: slotEndMs } : null;
+      return normal ? { ...state, clearedAtMs: nowMs, clearedUntilMs: slotEndMs, confirmedAtMs: null } : null;
     case "start":
-      return normal ? { mode: "rounds", rounds: [], clearedAtMs: null, clearedUntilMs: null } : null;
+      return normal ? { ...INITIAL_STATE, mode: "rounds" } : null;
     case "round": {
       if (normal) return null;
       const round: Round = { atMs: nowMs, spaces: action.spaces, line: action.line };
       return { ...state, rounds: [...state.rounds, round].slice(-ROUNDS_AVERAGED) };
     }
     case "end":
-      return normal ? null : { mode: "normal", rounds: [], clearedAtMs: nowMs, clearedUntilMs: slotEndMs };
+      return normal ? null : { ...INITIAL_STATE, clearedAtMs: nowMs, clearedUntilMs: slotEndMs };
   }
 }
 
@@ -134,4 +142,18 @@ export function liveOverride(state: ReceptionState, nowMs: number): LiveOverride
 export function suggestedLine(state: ReceptionState, spaces: Spaces): number {
   const last = latestFirst(state.rounds)[0];
   return last ? Math.max(0, last.line - spaces) : 0;
+}
+
+/**
+ * Whether reception has said the website is right for the current hour, and how long ago.
+ * Null when not confirmed: nobody has tapped Looks right since the hour began, or the wait was changed.
+ */
+export function confirmation(
+  state: ReceptionState,
+  slotStartMs: number,
+  nowMs: number,
+): { confirmedAtMs: number; minutesAgo: number } | null {
+  const at = state.confirmedAtMs;
+  if (at === undefined || at === null || at < slotStartMs || at > nowMs) return null;
+  return { confirmedAtMs: at, minutesAgo: Math.floor((nowMs - at) / MINUTE_MS) };
 }

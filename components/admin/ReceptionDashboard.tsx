@@ -1,9 +1,17 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { act, logout, type ActState } from "@/app/admin/actions";
 import { sourceLabel } from "@/components/NowCard";
-import { ROUND_MINUTES, roundOverride, SPACES, suggestedLine, type ReceptionState, type Spaces } from "@/lib/reception";
+import {
+  confirmation,
+  ROUND_MINUTES,
+  roundOverride,
+  SPACES,
+  suggestedLine,
+  type ReceptionState,
+  type Spaces,
+} from "@/lib/reception";
 import { aucklandNow, formatTime } from "@/lib/time";
 import type { NowStatus } from "@/lib/timeline";
 import { formatWait, liveEstimate, roundWait, type LiveOverride, type WaitEstimate } from "@/lib/waitSources";
@@ -33,11 +41,49 @@ interface ReceptionDashboardProps {
   state: ReceptionState;
   /** When the server rendered this; used for the wait preview. */
   nowMs: number;
+  /** Start of the hour on the website; a Looks right confirmation lasts until it ends. */
+  slotStartMs: number;
   /** The database could not be read, so reception's saved state is unknown. */
   storeError: boolean;
 }
 
-export function ReceptionDashboard({ status, live, state, nowMs, storeError }: ReceptionDashboardProps) {
+const TICK_MS = 15_000;
+
+/** A tick box showing whether reception has confirmed the website this hour, with a timer since. */
+function ConfirmationStatus({ state, slotStartMs, nowMs }: { state: ReceptionState; slotStartMs: number; nowMs: number }) {
+  const [clientNow, setClientNow] = useState(nowMs);
+  useEffect(() => {
+    const timer = setInterval(() => setClientNow(Date.now()), TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  // The server time moves forward on every save, so a fresh confirmation never reads as "in the future".
+  const confirmed = confirmation(state, slotStartMs, Math.max(clientNow, nowMs));
+
+  return confirmed ? (
+    <p
+      role="status"
+      className="flex items-center gap-3 rounded-xl border border-band-none-ink/30 bg-band-none px-4 py-3 text-band-none-ink"
+    >
+      <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-band-none-ink text-lg font-bold text-band-none">
+        ✓
+      </span>
+      <span>
+        <span className="font-semibold">Confirmed at {clockTime(confirmed.confirmedAtMs)}</span>
+        <span className="tabular-nums">
+          {" "}
+          · {confirmed.minutesAgo === 0 ? "just now" : `${confirmed.minutesAgo} min ago`}
+        </span>
+      </span>
+    </p>
+  ) : (
+    <p role="status" className="flex items-center gap-3 rounded-xl border border-line px-4 py-3 text-muted">
+      <span aria-hidden="true" className="h-7 w-7 shrink-0 rounded-md border-2 border-muted" />
+      Not confirmed this hour
+    </p>
+  );
+}
+
+export function ReceptionDashboard({ status, live, state, nowMs, slotStartMs, storeError }: ReceptionDashboardProps) {
   const [result, formAction, pending] = useActionState<ActState, FormData>(act, null);
   const lastRound = state.rounds.at(-1);
   // While closed the website shows "Closed", but reception's numbers still work out a wait to try.
@@ -107,6 +153,7 @@ export function ReceptionDashboard({ status, live, state, nowMs, storeError }: R
               <span />
             )}
           </div>
+          <ConfirmationStatus state={state} slotStartMs={slotStartMs} nowMs={nowMs} />
           <button type="submit" name="kind" value="start" disabled={pending} className={CAPACITY}>
             We&apos;re at capacity: start wait times
           </button>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyAction, averageSpaces, INITIAL_STATE, liveOverride, parseAction, roundOverride, suggestedLine,
+  applyAction, averageSpaces, confirmation, INITIAL_STATE, liveOverride, parseAction, roundOverride, suggestedLine,
   type ReceptionState, type Round, type Spaces,
 } from "./reception";
 
@@ -113,5 +113,29 @@ describe("suggestedLine", () => {
     expect(suggestedLine(state, 25)).toBe(9);
     expect(suggestedLine({ ...state, rounds: [r(14, 30, 10, 4)] }, 10)).toBe(0);
     expect(suggestedLine(INITIAL_STATE, 10)).toBe(0);
+  });
+});
+
+describe("confirmation", () => {
+  const slotEnd = at(15, 0);
+  const confirmed = applyAction(INITIAL_STATE, { kind: "confirm" }, at(14, 40), slotEnd)!;
+
+  it("records when reception said the website was right", () => {
+    expect(confirmed.confirmedAtMs).toBe(at(14, 40));
+  });
+  it("shows as confirmed, with how long ago, until the hour is over", () => {
+    expect(confirmation(confirmed, at(14, 0), at(14, 43))).toEqual({ confirmedAtMs: at(14, 40), minutesAgo: 3 });
+    expect(confirmation(confirmed, at(15, 0), at(15, 1))).toBeNull();
+  });
+  it("is not confirmed before anyone taps it, or once the website's wait is changed", () => {
+    expect(confirmation(INITIAL_STATE, at(14, 0), at(14, 43))).toBeNull();
+    const cleared = applyAction(confirmed, { kind: "clear" }, at(14, 45), slotEnd)!;
+    expect(confirmation(cleared, at(14, 0), at(14, 46))).toBeNull();
+    const started = applyAction(confirmed, { kind: "start" }, at(14, 45), slotEnd)!;
+    expect(started.confirmedAtMs).toBeNull();
+  });
+  it("copes with a state saved before confirmations were kept", () => {
+    const old = { mode: "normal", rounds: [], clearedAtMs: null, clearedUntilMs: null } as unknown as ReceptionState;
+    expect(confirmation(old, at(14, 0), at(14, 43))).toBeNull();
   });
 });
