@@ -2,8 +2,7 @@
 // release spaces in steps of 5; reception lets that many in from the line.
 // People get in in batches, so the wait counts whole release rounds.
 
-import type { ReceptionRecord } from "./store";
-import { formatWait, type LiveOverride } from "./waitSources";
+import type { LiveOverride } from "./waitSources";
 
 export type Spaces = 0 | 5 | 10 | 15 | 20 | 25;
 export const SPACES: readonly Spaces[] = [0, 5, 10, 15, 20, 25];
@@ -157,33 +156,4 @@ export function confirmation(
   const at = state.confirmedAtMs;
   if (at === undefined || at === null || at < slotStartMs || at > nowMs) return null;
   return { confirmedAtMs: at, minutesAgo: Math.floor((nowMs - at) / MINUTE_MS) };
-}
-
-const ENTRY_LABELS: Record<Exclude<ReceptionRecord["action"], "round">, string> = {
-  confirm: "Looks right",
-  clear: "Cleared the wait",
-  start: "Started wait times",
-  end: "Queue's gone: back to normal",
-};
-
-/** One line for the dashboard's list of today's entries. */
-export function describeEntry(record: ReceptionRecord): string {
-  const text =
-    record.action === "round"
-      ? `${record.spaces} spaces, ${record.line} waiting → ${formatWait({
-          minutes: record.publishedMinutes ?? 0,
-          source: "live",
-          plus: false,
-          underFifteen: record.line === 0 && (record.spaces ?? 0) > 0,
-        })}`
-      : ENTRY_LABELS[record.action];
-  return record.outsideHours ? `${text} (test, pool closed)` : text;
-}
-
-/** Today's entries, newest first. */
-export function todaysEntries(records: ReceptionRecord[], ymd: string, limit: number): ReceptionRecord[] {
-  return records
-    .filter((record) => record.ymd === ymd)
-    .sort((a, b) => b.atMs - a.atMs)
-    .slice(0, limit);
 }

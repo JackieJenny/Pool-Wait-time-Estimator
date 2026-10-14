@@ -5,7 +5,6 @@ import { act, logout, type ActState } from "@/app/admin/actions";
 import { sourceLabel } from "@/components/NowCard";
 import {
   confirmation,
-  describeEntry,
   ROUND_MINUTES,
   roundOverride,
   SPACES,
@@ -13,7 +12,6 @@ import {
   type ReceptionState,
   type Spaces,
 } from "@/lib/reception";
-import type { ReceptionRecord } from "@/lib/store";
 import { aucklandNow, dayParts, formatTime } from "@/lib/time";
 import type { NowStatus } from "@/lib/timeline";
 import { formatWait, liveEstimate, roundWait, type LiveOverride, type WaitEstimate } from "@/lib/waitSources";
@@ -57,8 +55,6 @@ interface ReceptionDashboardProps {
   nowMs: number;
   /** Start of the hour on the website; a Looks right confirmation lasts until it ends. */
   slotStartMs: number;
-  /** Today's entries, newest first. */
-  entries: ReceptionRecord[];
   /** The database could not be read, so reception's saved state is unknown. */
   storeError: boolean;
 }
@@ -69,7 +65,6 @@ export function ReceptionDashboard({
   state,
   nowMs,
   slotStartMs,
-  entries,
   storeError,
 }: ReceptionDashboardProps) {
   const [result, formAction, pending] = useActionState<ActState, FormData>(act, null);
@@ -145,8 +140,6 @@ export function ReceptionDashboard({
           </section>
 
           {state.mode === "normal" && <ConfirmationStatus state={state} slotStartMs={slotStartMs} now={now} />}
-
-          <EntriesList entries={entries} />
         </aside>
 
         <section className={CARD} aria-labelledby="actions-heading">
@@ -267,28 +260,6 @@ function ConfirmationStatus({ state, slotStartMs, now }: { state: ReceptionState
       <span aria-hidden="true" className="h-8 w-8 shrink-0 rounded-md border-2 border-muted" />
       Not confirmed this hour
     </p>
-  );
-}
-
-function EntriesList({ entries }: { entries: ReceptionRecord[] }) {
-  return (
-    <section className={CARD} aria-labelledby="entries-heading">
-      <h2 id="entries-heading" className="text-sm font-medium text-muted">
-        Today&apos;s entries
-      </h2>
-      {entries.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">Nothing entered yet today.</p>
-      ) : (
-        <ol className="mt-2 divide-y divide-line text-sm">
-          {entries.map((entry) => (
-            <li key={entry.atMs} className="flex gap-3 py-2">
-              <span className="w-16 shrink-0 tabular-nums text-muted">{clockTime(entry.atMs)}</span>
-              <span>{describeEntry(entry)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
   );
 }
 
