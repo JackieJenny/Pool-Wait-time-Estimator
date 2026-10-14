@@ -26,13 +26,13 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
    - The dashboard shows what the website is currently showing.
    - **Looks right** confirms it.
    - **Clear wait** (shown only when the website is showing a wait) sets it to "No wait".
-   - **We're at capacity: start rounds** switches to rounds.
+   - **Pool is full: start a queue** switches to queue mode.
 3. **At capacity, one round every 15 minutes (about 3 taps):**
-   - Tap the spaces the lifeguards gave: 0, 5, 10, 15, 20 or 25.
-   - Confirm or correct the people still in line. The field is pre-filled with the site's guess (the last count minus the spaces just released), adjusted with −5/+5 or by typing.
-   - **Save round.** Before saving, the button shows the wait it will publish.
-   - Shows when the next round is due.
-   - **Line's gone: end rounds** returns to the normal state and sets the website to "No wait".
+   - Tap **Spaces from lifeguards**: 0, 5, 10, 15, 20 or 25.
+   - Confirm or correct **People waiting**. The field is pre-filled with the site's guess (the last count minus the spaces just released), adjusted with −5/+5 or by typing.
+   - **Update wait time.** Before saving, the button shows the wait it will publish.
+   - Shows when the next headcount is due ("Next headcount about 3:00pm").
+   - **Queue's gone: back to normal** returns to the normal state and sets the website to "No wait".
 4. **Published wait: people get in in batches every 15 minutes, so the wait steps up by round.**
    - **The pieces:**
      - Average spaces = the mean of the spaces in the most recent rounds (up to 3).
@@ -79,7 +79,8 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
 - Editing the roster, schedule, calendar or closures from the dashboard. Admin pages for those can come later.
 - Retraining automatically on the live site, or learning in real time.
 - Moving the public "Staff view: customer numbers" section to `/admin`. Possible later, not part of this.
-- Push notifications or reminders when a round is due, beyond the on-screen "next round" time.
+- Push notifications or reminders when a headcount is due, beyond the on-screen "next headcount" time.
+- Locking login after wrong PINs. Not needed in the demo phase (decided with the user).
 
 ## Later phase: hands-off retraining (not built now)
 
@@ -137,6 +138,25 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
 - The wait counts whole 15-minute release rounds (rounded up), not a steady flow. An empty line at capacity shows "Under 15 min".
 - The layout follows the two-state mockup (not-at-capacity and rounds).
 
+## Wording on the dashboard
+
+Reception never sees the word "round".
+- The 15-minute cycle is described as the **lifeguards' headcount**.
+- Busy mode is a **queue**.
+
+| Action | Button or label |
+|---|---|
+| Start busy mode | Pool is full: start a queue |
+| The spaces number | Spaces from lifeguards |
+| The line count | People waiting |
+| Save | Update wait time |
+| Reminder | Next headcount about {time} |
+| Stop busy mode | Queue's gone: back to normal |
+| Confirm | Looks right |
+| Clear | Clear wait |
+
+"Round" stays as an internal name in code and in this document only.
+
 ## My calls (the user can override)
 
 - **Store:** Upstash Redis through the Vercel marketplace (free tier, HTTP client `@upstash/redis`).
@@ -146,19 +166,18 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
 - **PIN:**
   - It lives in an environment variable `STAFF_PIN`.
   - A correct PIN sets a signed, HTTP-only cookie lasting 12 hours, so the desk tablet stays logged in for a shift.
-  - Wrong attempts are rate-limited.
   - A placeholder PIN goes in `.env.example`; the real one is set in Vercel.
 - **Data path:** records are exported for training through a PIN-protected download (CSV) at `/admin/export`. `train.py` reads that file, so the Python side never needs database credentials.
 - **Freshness:** the public page re-checks the live value about once a minute while open, so a saved round appears without a manual refresh.
 - **Labels:**
   - Strong records get sample weight 5 against synthetic rows.
   - Silence labels get 0.5.
-- **Clock:** "next round due" is 15 minutes after the last saved round. It is a reminder only and never blocks saving early or late.
+- **Clock:** "next headcount" is 15 minutes after the last saved round. It is a reminder only and never blocks saving early or late.
 
 - **Scope of a live value:** a reception value only replaces the current wait ("now" card and the current hour). Later hours on the timeline stay as the model predicts them.
 - **Looks right:** records a confirmation only. It doesn't change the website or extend anything, and it's only offered outside rounds.
-- **Start rounds:** changes nothing on the website by itself. The first saved round publishes the first wait.
-- **Line count 0 in a round:** shows "Under 15 min" (see goal 4) and stays in rounds until reception taps End rounds.
+- **Start a queue:** changes nothing on the website by itself. The first saved round publishes the first wait.
+- **Line count 0 in a round:** shows "Under 15 min" (see goal 4) and stays in queue mode until reception taps Queue's gone.
 - **Closed or after hours:** the dashboard says the pool is closed and offers no actions.
 
 ## Left to the builder

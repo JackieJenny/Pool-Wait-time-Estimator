@@ -11,7 +11,7 @@
 - **Storage (`lib/store.ts`):** a small key–value and record-list store. It uses Upstash Redis when its environment variables are set, and a git-ignored JSON file otherwise.
 - **The admin page:** a Server Component with Server Actions.
   - Every action re-checks an HMAC-signed session cookie.
-  - The cookie is set by a PIN login with a rate limit.
+  - The cookie is set by a PIN login. There's no lockout in the demo phase.
 - **The public page:** it reads the live override through the existing `getLiveOverride()` hook, with a timeout, and refreshes itself every minute.
 - **Training:** `ml/train.py` gains an optional records CSV.
 
@@ -206,15 +206,12 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
 - Create: `lib/session.ts`, `lib/session.test.ts`, `.env.example`
 
 **Interfaces:**
-- Consumes: `Store` (Task 2).
+- Consumes: nothing from earlier tasks.
 - Produces:
   - `SESSION_COOKIE = "staff_session"`, `SESSION_HOURS = 12`
   - `signSession(expiresMs: number, secret: string): string`, producing `"<expiresMs>.<hex HMAC-SHA256>"`.
   - `verifySession(value: string | undefined, nowMs: number, secret: string): boolean`. It uses `timingSafeEqual`, and returns false when the cookie is expired, malformed or tampered with.
   - `checkPin(pin: string, expected: string): boolean`, a timing-safe compare that returns false when `expected` is empty.
-  - `loginAllowed(store: Store, nowMs: number): Promise<boolean>` and `recordLoginFailure(store: Store, nowMs: number): Promise<void>`
-    - Key `reception:login` holds `{ failures: number[] }`.
-    - 5 failures within 15 minutes locks login until the oldest of them is 15 minutes old.
   - `sessionSecret(): string | null` returns `SESSION_SECRET`.
     - In development without it, it returns the fixed string `"dev-only-secret"`.
     - In production without it, it returns `null`, and login is refused.
@@ -226,11 +223,10 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
   - `"garbage"` and `undefined` fail.
   - The wrong secret fails.
   - `checkPin("1234", "1234")` is true; `checkPin("1234", "")` and `checkPin("12345", "1234")` are false.
-  - **Lockout:** with a file store in a temp directory, 5 failures inside 15 minutes make `loginAllowed` false, and it's true again 15 minutes after the first failure.
 - [ ] **Step 2: Run `npx vitest run lib/session.test.ts`.** Expected: FAIL.
 - [ ] **Step 3: Implement** with `node:crypto` (`createHmac`, `timingSafeEqual`). Mark the file `import "server-only"` only if the project already uses that package. Otherwise follow the comment convention in `lib/loadModel.ts`.
 - [ ] **Step 4: Run `npx vitest run lib/session.test.ts`.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat: staff PIN login with signed session cookie and lockout`.
+- [ ] **Step 5: Commit** `feat: staff PIN login with signed session cookie`.
 
 ---
 
@@ -275,7 +271,7 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
 - Consumes:
   - `Store` and `getStore` (Task 2).
   - `parseAction`, `applyAction`, `liveOverride`, `suggestedLine`, `INITIAL_STATE`, `ReceptionState` (Task 3).
-  - From Task 4: `verifySession`, `signSession`, `checkPin`, `loginAllowed`, `recordLoginFailure`, `sessionSecret`, `SESSION_COOKIE`, `SESSION_HOURS`.
+  - From Task 4: `verifySession`, `signSession`, `checkPin`, `sessionSecret`, `SESSION_COOKIE`, `SESSION_HOURS`.
   - `loadModel`, `fetchForecast`, `buildDayTimeline`, `currentStatus`, `weatherAt`, `aucklandNow`.
 - Produces:
   - `runAction(deps: { store: Store; nowMs: number; authed: boolean; today: DayTimeline }, input: FormData-like record): Promise<{ ok: true; state: ReceptionState } | { ok: false; error: string }>` in `lib/adminActions.ts`. This is all the logic, testable without Next.
@@ -287,7 +283,7 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
        - `tempC` and `rainMm`: via `weatherAt`.
        - `publishedMinutes`: from `liveOverride(newState, nowMs)` or the row's wait.
   - `app/admin/actions.ts` (`"use server"`):
-    - `login(prev, formData)`: PIN check with lockout, then sets the cookie (HTTP-only, `secure` in production, `sameSite: "lax"`, `maxAge` 12 h, path `/admin`).
+    - `login(prev, formData)`: PIN check, then sets the cookie (HTTP-only, `secure` in production, `sameSite: "lax"`, `maxAge` 12 h, path `/admin`).
     - `logout()`.
     - `act(prev, formData)`: builds deps from `cookies()`, `getStore()`, `Date.now()` and today's timeline, calls `runAction`, then `revalidatePath("/admin")` and `revalidatePath("/")`.
   - `app/admin/page.tsx`:
@@ -299,13 +295,14 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
       - "Website is showing" with a big value, plus source and time.
       - **Looks right**.
       - **Clear wait**, shown only when the shown wait is above 0.
-      - **We're at capacity: start rounds**.
+      - **Pool is full: start a queue**.
     - **Rounds mode:**
-      - The value and "Next round {time}".
-      - Six spaces buttons as a radio group.
-      - The people-in-line number with −5/+5, typeable. It's pre-filled with `suggestedLine` for the chosen spaces.
-      - **Save round → wait ~N min**: the preview is computed client-side with `roundOverride` on the would-be rounds.
-      - **Line's gone: end rounds**.
+      - The value and "Next headcount about {time}".
+      - **Spaces from lifeguards**: six buttons as a radio group.
+      - **People waiting**: a number with −5/+5, typeable. It's pre-filled with `suggestedLine` for the chosen spaces.
+      - **Update wait time → ~N min**: the preview is computed client-side with `roundOverride` on the would-be rounds.
+      - **Queue's gone: back to normal**.
+      - Reception-facing copy never says "round". Use the spec's "Wording on the dashboard" table.
     - **Everywhere:**
       - Error and success message line (`aria-live`).
       - Log out link.
@@ -321,10 +318,10 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
 - [ ] **Step 3: Implement `lib/adminActions.ts`**, then the Server Actions, page and components.
 - [ ] **Step 4: Run `npx vitest run`, `npx tsc --noEmit` and `npx eslint`.** Expected: all clean.
 - [ ] **Step 5: Verify in the browser** with `.env.local` holding `STAFF_PIN=1234` at `http://localhost:3000/admin`, at 768 px and 375 px:
-  1. The wrong PIN shows an error, and 5 wrong PINs lock login.
+  1. The wrong PIN shows an error.
   2. The right PIN shows the dashboard.
-  3. Start rounds, tap 10, set 24 and save. The website tab shows the wait with "Updated by reception".
-  4. End rounds: the website shows "No wait".
+  3. Tap Pool is full, tap 10, set 24 and tap Update wait time. The website tab shows the wait with "Updated by reception".
+  4. Tap Queue's gone: the website shows "No wait".
   5. Log out returns to the PIN form.
   6. Reset `.data/` afterwards.
 - [ ] **Step 6: Commit** `feat: reception dashboard at /admin`.
