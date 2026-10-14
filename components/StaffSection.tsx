@@ -107,8 +107,7 @@ export function StaffSection({ timeline }: { timeline: DayTimeline }) {
       <div className="border-t border-line px-4 py-3">
         <p className="text-sm text-muted">For staff. Shown here for the demo.</p>
         <p className="mt-1 text-xs text-muted">
-          Staff estimates come from the shift notes, not head counts, and never go above capacity because lifeguards
-          call capacity. Capacity comes from the lifeguard roster. Predicted counts come from the demo model trained on
+          Staff estimates come from the shift notes, not head counts. Capacity comes from the lifeguard roster. Predicted counts come from the demo model trained on
           synthetic data.
         </p>
 
@@ -142,8 +141,7 @@ export function StaffSection({ timeline }: { timeline: DayTimeline }) {
 
         <p className="mt-3 text-xs text-muted">
           Est. queue is how many people the staff notes expect beyond that hour&apos;s capacity, waiting to get in.
-          Lifeguards shows how many are in the Leisure pool out of those on duty:
-          one is in the Programmes pool while it is open.
+          Lifeguards shows how many are in the Leisure pool out of those on duty.
         </p>
       </div>
     </details>
