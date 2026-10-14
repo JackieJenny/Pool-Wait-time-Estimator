@@ -229,23 +229,6 @@ export function busiestRow(timeline: DayTimeline): TimelineRow | null {
   );
 }
 
-/** The shortest wait still to come today, earliest first on a tie. Skips slots that would not get in before close. */
-export function bestRemaining(timeline: DayTimeline, nowMinutes: number): TimelineRow | null {
-  let best: TimelineRow | null = null;
-  for (const row of timeline.rows) {
-    if (row.end <= nowMinutes) continue;
-    const arrival = Math.max(row.start, nowMinutes);
-    if (arrival + row.wait.minutes >= timeline.day.close) continue;
-    if (!best || row.wait.minutes < best.wait.minutes) best = row;
-  }
-  return best;
-}
-
-/** "now" when the best slot is already under way, so the page never points at a time that has passed. */
-export function bestTimeLabel(row: TimelineRow, nowMinutes: number): string {
-  return row.start <= nowMinutes ? "now" : row.label;
-}
-
 /** The estimate for arriving at the start of a chosen slot, or null if the day has no slot starting then. */
 export function arrivalStatus(timeline: DayTimeline, start: number): NowStatus | null {
   const row = timeline.rows.find((candidate) => candidate.start === start);

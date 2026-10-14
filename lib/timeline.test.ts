@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR } from "@/data";
 import { loadModel, loadPeopleModel } from "./loadModel";
-import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, busiestRow, daysToBuild, queueFor, staffSummary, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
+import { arrivalStatus, buildDays, busiestRow, daysToBuild, queueFor, staffSummary, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
 
 // No model and no forecast: waits come from the staff table.
 const ctx: BuildContext = { model: null, forecast: {} };
@@ -156,33 +156,6 @@ describe("visibleDays", () => {
   });
   it("shows seven days when the page is fresh", () => {
     expect(visibleDays(days, "2026-10-16")).toHaveLength(7);
-  });
-});
-
-describe("bestRemaining", () => {
-  const saturday = buildDays("2026-10-16", 8, ctx)[1];
-
-  it("picks the shortest wait still to come", () => {
-    expect(bestRemaining(saturday, 720)!.start).toBe(1080); // 6pm, 30 min
-  });
-  it("prefers the earliest slot on a tie", () => {
-    expect(bestRemaining(saturday, 420)!.start).toBe(480); // 8am, no wait
-  });
-  it("returns nothing when no remaining slot gets in before close", () => {
-    expect(bestRemaining(saturday, 1115)).toBeNull();
-  });
-});
-
-describe("bestTimeLabel", () => {
-  it("says now when the best slot is the one already under way", () => {
-    const tuesday = buildDayTimeline("2026-10-13", ctx);
-    const best = bestRemaining(tuesday, 580)!; // 9:40am, every remaining slot has no wait
-    expect(best.start).toBe(540);
-    expect(bestTimeLabel(best, 580)).toBe("now");
-  });
-  it("gives the slot time when the best slot is still to come", () => {
-    const saturday = buildDayTimeline("2026-10-17", ctx);
-    expect(bestTimeLabel(bestRemaining(saturday, 720)!, 720)).toBe("6pm");
   });
 });
 
