@@ -1,14 +1,14 @@
 // Builds the rows the visitor page shows, and answers "what if I arrive now?".
 
 import type { Calendar } from "@/data";
-import { CLASSES, NO_CLASS_DATES } from "@/data/classes";
+import { CLASSES, LEARN_TO_SWIM, NO_CLASS_DATES } from "@/data/classes";
 import { getDayInfo, isSchoolHoliday, slotsForDay, type DayInfo } from "./dayType";
 import { buildFeatures, predict, type ModelFile } from "./model";
 import { addDays, daysBetween, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
 import { resolveWait, roundWait, waitBand, type LiveOverride, type WaitBand, type WaitEstimate } from "./waitSources";
 import { weatherAt, type Forecast } from "./weather";
 
-export type Tag = "adults" | "rock" | "class";
+export const LESSONS_NOTE = "Programmes pool closed: Learn to Swim";
 
 export interface TimelineRow {
   /** Minutes since midnight. */
@@ -17,7 +17,8 @@ export interface TimelineRow {
   label: string;
   wait: WaitEstimate;
   band: WaitBand;
-  tags: Tag[];
+  /** What changes in this slot: things are noted where they start and stop, not every hour they run. */
+  notes: string[];
   /** Usual number of people, from staff. Shown only in the staff view. */
   people: { low: number; high: number };
   /** The most people this slot is staffed for. */
@@ -96,12 +97,53 @@ function reasonsFor(day: DayInfo, rows: TimelineRow[], ctx: BuildContext): WaitR
   return reasons;
 }
 
+/** Learn to Swim windows for the day, cut to opening hours. */
+function lessonsFor(day: DayInfo): { start: number; end: number }[] {
+  if (day.closed) return [];
+  const dow = dowOf(day.ymd);
+  return LEARN_TO_SWIM.filter((block) => block.days.includes(dow))
+    .map((block) => ({ start: Math.max(toMinutes(block.start), day.open), end: Math.min(toMinutes(block.end), day.close) }))
+    .filter((block) => block.start < block.end);
+}
+
+function notesFor(
+  slots: { adults?: boolean; rock?: boolean }[],
+  index: number,
+  start: number,
+  end: number,
+  classes: DayClass[],
+  lessons: { start: number; end: number }[],
+): string[] {
+  const notes: string[] = [];
+  const slot = slots[index];
+  if (slot.adults) notes.push("Adults only");
+
+  const rockBefore = index > 0 && slots[index - 1].rock === true;
+  if (slot.rock && !rockBefore) notes.push("Rock wall opens");
+  if (!slot.rock && rockBefore) notes.push("Rock wall closes");
+
+  const within = (minutes: number) => minutes >= start && minutes < end;
+  for (const poolClass of classes) {
+    if (within(poolClass.start) && within(poolClass.end)) {
+      notes.push(`Aqua class ${formatTime(poolClass.start)}–${formatTime(poolClass.end)}`);
+    } else if (within(poolClass.start)) {
+      notes.push(`Aqua class starts ${formatTime(poolClass.start)}`);
+    } else if (within(poolClass.end)) {
+      notes.push(`Aqua class ends ${formatTime(poolClass.end)}`);
+    }
+  }
+
+  if (lessons.some((lesson) => lesson.start < end && lesson.end > start)) notes.push(LESSONS_NOTE);
+  return notes;
+}
+
 export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
   const day = getDayInfo(ymd, ctx.calendar);
   const forecastWeather = Object.keys(ctx.forecast).some((key) => key.startsWith(`${ymd}T`));
   if (day.closed) return { day, rows: [], classes: [], reasons: [], forecastWeather };
 
   const classes = classesFor(day);
+  const lessons = lessonsFor(day);
   const slots = slotsForDay(day).filter((slot) => toMinutes(slot.start) < day.close);
 
   const rows = slots.map((slot, index): TimelineRow => {
@@ -113,10 +155,7 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
     const peoplePrediction = ctx.peopleModel ? predict(ctx.peopleModel, features) : NaN;
     const wait = resolveWait({ slot, modelMinutes, live: null });
 
-    const tags: Tag[] = [];
-    if (slot.adults) tags.push("adults");
-    if (slot.rock) tags.push("rock");
-    if (classes.some((poolClass) => poolClass.start >= start && poolClass.start < end)) tags.push("class");
+    const notes = notesFor(slots, index, start, end, classes, lessons);
 
     const inBy = start + wait.minutes;
     return {
@@ -125,7 +164,7 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
       label: formatTime(start),
       wait,
       band: waitBand(wait.minutes),
-      tags,
+      notes,
       people: { low: slot.low, high: slot.high },
       capacity: slot.capacity,
       predictedPeople: Number.isFinite(peoplePrediction) ? Math.max(0, Math.round(peoplePrediction)) : null,

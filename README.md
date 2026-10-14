@@ -71,7 +71,7 @@ npm run build
 |---|---|
 | `data/schedule.json` | Weekday and weekend slots: usual people range, wait, rock wall, adults-only; opening hours; capacity |
 | `data/calendar.json` | School holidays, public holidays, teacher-only days, lifeguard-training dates, full-day closures |
-| `data/classes.ts` | Aqua class times |
+| `data/classes.ts` | Aqua class times, and Learn to Swim times (when the Programmes pool is closed) |
 | `data/climate.json` | Typical Auckland weather by month, used when the forecast is unavailable |
 
 Rules applied:
@@ -140,6 +140,7 @@ Dates are entered by hand. The lists currently run to the end of 2027; lifeguard
 - **Full closures:** none are entered, not even Christmas Day.
 - **School-holiday edges:** the summer break dates are approximate, because schools set their own Term 1 start and Term 4 end.
 - **Classes on public holidays:** assumed to run.
+- **Learn to Swim in the holidays:** assumed to follow the day of the week (weekdays 3:15–7:30pm, weekends 8am–12:45pm), including school holidays and public holidays.
 - **Public-holiday hours:** assumed to be weekend hours (8am–6:45pm).
 - **Weather effects:** see "The model is a demo" above.
 

@@ -1,5 +1,5 @@
 import { formatTime } from "@/lib/time";
-import { lifeguardsNeeded, staffSummary, type DayTimeline, type Tag, type TimelineRow } from "@/lib/timeline";
+import { lifeguardsNeeded, staffSummary, type DayTimeline, type TimelineRow } from "@/lib/timeline";
 
 // The lifeguard steps from the shift notes, drawn as gridlines on the chart.
 const LIFEGUARD_STEPS = [
@@ -9,12 +9,6 @@ const LIFEGUARD_STEPS = [
   { people: 150, guards: 4 },
 ];
 const SCALE_STEP = 20;
-
-const TAG_NOTES: Record<Tag, string> = {
-  adults: "Adults only",
-  rock: "Rock wall",
-  class: "Aqua class",
-};
 
 function timesList(starts: number[]): string {
   return starts.map(formatTime).join(", ");
@@ -141,7 +135,7 @@ function DetailTable({ rows }: { rows: TimelineRow[] }) {
             const guards = lifeguardsNeeded(high);
             const notes = [
               ...(high > row.capacity ? [`Over by up to ${high - row.capacity}`] : []),
-              ...row.tags.map((tag) => TAG_NOTES[tag]),
+              ...row.notes,
             ];
             return (
               <tr key={row.start} className="border-t border-line">

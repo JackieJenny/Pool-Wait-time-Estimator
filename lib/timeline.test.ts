@@ -14,11 +14,33 @@ describe("buildDayTimeline", () => {
     expect(tuesday.rows[0]).toMatchObject({ start: 330, end: 420, label: "5:30am" });
     expect(tuesday.rows.at(-1)).toMatchObject({ start: 1260, end: 1305 });
   });
-  it("tags adults-only, rock wall and class rows", () => {
-    expect(tuesday.rows.find((row) => row.start === 1140)!.tags).toEqual(["adults", "class"]);
-    expect(tuesday.rows.find((row) => row.start === 480)!.tags).toEqual(["class"]);
-    expect(tuesday.rows.find((row) => row.start === 960)!.tags).toEqual(["rock"]);
-    expect(tuesday.rows.find((row) => row.start === 600)!.tags).toEqual([]);
+  it("notes when things start and stop, not every hour they run", () => {
+    const notes = (start: number) => tuesday.rows.find((row) => row.start === start)!.notes;
+    const lessons = "Programmes pool closed: Learn to Swim";
+    expect(notes(480)).toEqual(["Aqua class starts 8:30am"]);
+    expect(notes(540)).toEqual(["Aqua class ends 9:15am"]);
+    expect(notes(600)).toEqual([]);
+    expect(notes(900)).toEqual([lessons]);
+    expect(notes(960)).toEqual(["Rock wall opens", lessons]);
+    expect(notes(1020)).toEqual([lessons]);
+    expect(notes(1080)).toEqual(["Rock wall closes", lessons]);
+    expect(notes(1140)).toEqual(["Adults only", "Aqua class starts 7pm", lessons]);
+    expect(notes(1200)).toEqual(["Adults only", "Aqua class ends 8pm"]);
+    expect(notes(1260)).toEqual(["Adults only"]);
+  });
+  it("notes the weekend rock wall and morning lessons", () => {
+    const saturday = buildDayTimeline("2026-10-17", ctx);
+    const notes = (start: number) => saturday.rows.find((row) => row.start === start)!.notes;
+    const lessons = "Programmes pool closed: Learn to Swim";
+    expect([480, 540, 600, 720].map(notes)).toEqual([[lessons], [lessons], [lessons], [lessons]]);
+    expect(notes(660)).toEqual(["Rock wall opens", lessons]);
+    expect(notes(780)).toEqual([]);
+    expect(notes(960)).toEqual(["Rock wall closes"]);
+  });
+  it("stops lesson and class notes at an early close", () => {
+    const training = buildDayTimeline("2026-10-15", ctx);
+    expect(training.rows.at(-1)!.notes).toEqual(["Rock wall closes", "Programmes pool closed: Learn to Swim"]);
+    expect(training.rows.flatMap((row) => row.notes).filter((note) => note.includes("7pm"))).toEqual([]);
   });
   it("carries the staff people range for the busy section", () => {
     expect(tuesday.rows.find((row) => row.start === 960)!.people).toEqual({ low: 80, high: 120 });
@@ -50,7 +72,9 @@ describe("buildDayTimeline", () => {
     expect(holiday.rows[0]).toMatchObject({ start: 330, label: "5:30am", wait: { minutes: 0 } });
     expect(holiday.rows.find((row) => row.start === 720)!.wait.minutes).toBe(60);
     expect(holiday.rows.find((row) => row.start === 1080)).toMatchObject({ end: 1140, wait: { minutes: 30 } });
-    expect(holiday.rows.find((row) => row.start === 1140)!.tags).toEqual(["adults", "class"]);
+    expect(holiday.rows.find((row) => row.start === 1140)!.notes).toEqual([
+      "Adults only", "Aqua class starts 7pm", "Programmes pool closed: Learn to Swim",
+    ]);
     expect(holiday.rows.at(-1)).toMatchObject({ start: 1260, end: 1305 });
     expect(holiday.classes).toHaveLength(2);
   });
