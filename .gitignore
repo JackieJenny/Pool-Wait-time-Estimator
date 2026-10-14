@@ -47,3 +47,7 @@ __pycache__/
 
 # superpowers scratch
 .superpowers/
+
+# reception dashboard local store
+.data/
+!.env.example
