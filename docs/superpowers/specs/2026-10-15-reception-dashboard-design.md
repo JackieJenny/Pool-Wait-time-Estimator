@@ -26,7 +26,7 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
    - The dashboard shows what the website is currently showing.
    - **Looks right** confirms it.
    - **Clear wait** (shown only when the website is showing a wait) sets it to "No wait".
-   - **Pool is full: start a queue** switches to queue mode.
+   - **We're at capacity: start wait times** switches to queue mode.
 3. **At capacity, one round every 15 minutes (about 3 taps):**
    - Tap **Spaces from lifeguards**: 0, 5, 10, 15, 20 or 25.
    - Confirm or correct **People waiting**. The field is pre-filled with the site's guess (the last count minus the spaces just released), adjusted with −5/+5 or by typing.
@@ -146,7 +146,7 @@ Reception never sees the word "round".
 
 | Action | Button or label |
 |---|---|
-| Start busy mode | Pool is full: start a queue |
+| Start busy mode | We're at capacity: start wait times |
 | The spaces number | Spaces from lifeguards |
 | The line count | People waiting |
 | Save | Update wait time |

@@ -295,7 +295,7 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
       - "Website is showing" with a big value, plus source and time.
       - **Looks right**.
       - **Clear wait**, shown only when the shown wait is above 0.
-      - **Pool is full: start a queue**.
+      - **We're at capacity: start wait times**.
     - **Rounds mode:**
       - The value and "Next headcount about {time}".
       - **Spaces from lifeguards**: six buttons as a radio group.
@@ -320,7 +320,7 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
 - [ ] **Step 5: Verify in the browser** with `.env.local` holding `STAFF_PIN=1234` at `http://localhost:3000/admin`, at 768 px and 375 px:
   1. The wrong PIN shows an error.
   2. The right PIN shows the dashboard.
-  3. Tap Pool is full, tap 10, set 24 and tap Update wait time. The website tab shows the wait with "Updated by reception".
+  3. Tap We're at capacity, tap 10, set 24 and tap Update wait time. The website tab shows the wait with "Updated by reception".
   4. Tap Queue's gone: the website shows "No wait".
   5. Log out returns to the PIN form.
   6. Reset `.data/` afterwards.
