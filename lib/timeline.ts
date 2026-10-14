@@ -221,6 +221,14 @@ export function currentStatus(
   return { kind: "open", row, wait, inBy, pastClose: inBy >= day.close };
 }
 
+/** The slot with the longest wait, earliest on a tie. Null on a closed day. */
+export function busiestRow(timeline: DayTimeline): TimelineRow | null {
+  return timeline.rows.reduce<TimelineRow | null>(
+    (busiest, row) => (busiest === null || row.wait.minutes > busiest.wait.minutes ? row : busiest),
+    null,
+  );
+}
+
 /** The shortest wait still to come today, earliest first on a tie. Skips slots that would not get in before close. */
 export function bestRemaining(timeline: DayTimeline, nowMinutes: number): TimelineRow | null {
   let best: TimelineRow | null = null;
