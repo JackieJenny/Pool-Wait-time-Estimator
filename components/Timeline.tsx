@@ -47,7 +47,7 @@ export function Timeline({ timeline, nowMinutes, nowLabel, pickedStart, onPick }
                   type="button"
                   aria-pressed={isPicked}
                   onClick={() => onPick(row.start)}
-                  className={`flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left ${
+                  className={`flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left lg:gap-5 lg:px-5 lg:py-3 lg:hover:bg-accent/5 ${
                     isPicked ? "bg-accent/10" : ""
                   }`}
                 >
@@ -56,11 +56,11 @@ export function Timeline({ timeline, nowMinutes, nowLabel, pickedStart, onPick }
                     {isCurrent && <span className="block text-xs font-semibold text-accent">{nowLabel}</span>}
                   </span>
                   <span
-                    className={`block w-24 shrink-0 rounded-lg px-2 py-1 text-center text-sm font-semibold ${BAND_CLASSES[row.band]}`}
+                    className={`block w-24 shrink-0 rounded-lg px-2 py-1 text-center text-sm font-semibold lg:w-28 ${BAND_CLASSES[row.band]}`}
                   >
                     {formatWait(row.wait)}
                   </span>
-                  <span className="block min-w-0 text-xs text-muted">{notes.join(" · ")}</span>
+                  <span className="block min-w-0 text-xs text-muted lg:text-sm">{notes.join(" · ")}</span>
                 </button>
               </li>
             );

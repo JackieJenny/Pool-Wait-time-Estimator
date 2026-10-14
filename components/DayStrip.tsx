@@ -53,7 +53,7 @@ export function DayStrip({ timeline, nowMinutes, pickedStart, onPick }: DayStrip
                 isPicked ? "bg-accent/15" : ""
               } ${ended ? "opacity-35" : "cursor-pointer"}`}
             >
-              <span className="flex h-16 w-full items-end justify-center lg:h-24">
+              <span className="flex h-16 w-full items-end justify-center lg:h-40">
                 <span className={`w-full max-w-3.5 rounded-t lg:max-w-7 ${BAR_CLASSES[row.band]}`} style={{ height: `${height}%` }} />
               </span>
               <span

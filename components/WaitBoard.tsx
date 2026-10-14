@@ -107,7 +107,7 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6 lg:max-w-6xl lg:gap-6 lg:px-8 lg:py-10">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6 lg:max-w-7xl lg:gap-6 lg:px-8 lg:py-10">
       {!isDemo && <LiveRefresh />}
       <header>
         <p className="text-sm font-medium text-accent">Albany Pools</p>
@@ -123,20 +123,21 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
         </p>
       )}
 
-      {/* Phones: one column. Desktops: the wait card and dates stay on the left beside the day's detail. */}
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8">
-        <div className="flex flex-col gap-5 lg:sticky lg:top-6">
+      {/* Phones: one column. Desktops: the wait card and a list of days on the left, the day's detail on the right. */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-5">
           <NowCard
             status={picked ?? status}
             arrivalLabel={picked ? `${dayPrefix}at ${picked.row.label}` : arrivalLabel}
             reset={picked ? { label: isDemo ? "Back to the demo time" : "Back to now", onReset: () => setPickedSlot(null) } : null}
           />
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 lg:rounded-2xl lg:border lg:border-line lg:bg-surface lg:p-4">
+            <h2 className="hidden text-sm font-medium text-muted lg:block">Choose a day</h2>
             <DayPicker days={visible} todayYmd={todayYmd} selectedYmd={selected.day.ymd} onSelect={handleSelectDay} />
 
             {lookahead.length > visible.length && !calendarOpen && (
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 lg:flex-col lg:items-stretch">
                 {beyondThisWeek ? (
                   <button
                     type="button"
@@ -153,7 +154,7 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
                 <button
                   type="button"
                   onClick={() => setCalendarOpen(true)}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-accent"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-accent lg:justify-center lg:py-2 lg:hover:border-accent"
                 >
                   <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 fill-current">
                     <path d="M6 1h2v2h4V1h2v2h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3V1Zm10 7H4v9h12V8Z" />
