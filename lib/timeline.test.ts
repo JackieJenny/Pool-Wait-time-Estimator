@@ -43,7 +43,7 @@ describe("buildDayTimeline", () => {
     expect(training.rows.flatMap((row) => row.notes).filter((note) => note.includes("7pm"))).toEqual([]);
   });
   it("carries the staff people range for the busy section", () => {
-    expect(tuesday.rows.find((row) => row.start === 960)!.people).toEqual({ low: 80, high: 120 });
+    expect(tuesday.rows.find((row) => row.start === 960)!.people).toEqual({ low: 50, high: 85 });
   });
   it("lists the day's classes", () => {
     expect(tuesday.classes).toEqual([
@@ -282,7 +282,7 @@ describe("people per slot", () => {
     expect(weekday.rows.find((row) => row.start === 600)).toMatchObject({
       demand: { low: 40, high: 120 }, people: { low: 40, high: 80 }, capacity: 80, atCapacity: true,
     });
-    expect(weekday.rows.find((row) => row.start === 960)).toMatchObject({ people: { low: 80, high: 120 }, atCapacity: false });
+    expect(weekday.rows.find((row) => row.start === 960)).toMatchObject({ people: { low: 50, high: 85 }, atCapacity: false });
     const saturday = buildDayTimeline("2026-10-17", ctx);
     expect(saturday.rows.find((row) => row.start === 900)).toMatchObject({
       demand: { low: 120, high: 140 }, people: { low: 120, high: 120 }, capacity: 120, atCapacity: true,

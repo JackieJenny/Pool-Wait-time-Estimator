@@ -118,7 +118,7 @@ On macOS or Linux use `ml/.venv/bin/python`.
 - `ml/model/people_model.json`: the people-count model for the staff view.
 - `ml/model/parity_samples.json` and `ml/model/people_parity_samples.json`: used by `npm test` to check the website's predictions match Python's.
 
-The people model is about as accurate as the middle of the staff range, capped at capacity, on held-out synthetic data (average error 7.8 against 7.6 people), as expected when the data is generated from those ranges. It shows the pipeline works; real head counts are what would make it useful.
+The people model is about as accurate as the middle of the staff range, capped at capacity, on held-out synthetic data (average error 7.6 against 7.5 people), as expected when the data is generated from those ranges. It shows the pipeline works; real head counts are what would make it useful.
 
 ## How it fits together
 
