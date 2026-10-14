@@ -97,16 +97,21 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
     // The slot under way is simply "now"; tapping the chosen slot again clears it.
     setPickedSlot(isCurrentRow || start === pickedStart ? null : { ymd: selected.day.ymd, start });
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("now-card")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    // Bring the card into view only when it is off screen; on a desktop it usually sits beside the timeline.
+    const card = document.getElementById("now-card");
+    const box = card?.getBoundingClientRect();
+    if (card && box && (box.top < 0 || box.bottom > window.innerHeight)) {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      card.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    }
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6 lg:max-w-6xl lg:gap-6 lg:px-8 lg:py-10">
       {!isDemo && <LiveRefresh />}
       <header>
         <p className="text-sm font-medium text-accent">Albany Pools</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Estimated wait times</h1>
+        <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">Estimated wait times</h1>
       </header>
 
       {isDemo && (
@@ -118,85 +123,95 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
         </p>
       )}
 
-      <NowCard
-        status={picked ?? status}
-        arrivalLabel={picked ? `${dayPrefix}at ${picked.row.label}` : arrivalLabel}
-        reset={picked ? { label: isDemo ? "Back to the demo time" : "Back to now", onReset: () => setPickedSlot(null) } : null}
-      />
-
-      <section aria-labelledby="timeline-heading" className="flex flex-col gap-3">
-        <DayPicker days={visible} todayYmd={todayYmd} selectedYmd={selected.day.ymd} onSelect={handleSelectDay} />
-
-        {lookahead.length > visible.length && !calendarOpen && (
-          <div className="flex items-center justify-between gap-2">
-            {beyondThisWeek ? (
-              <button
-                type="button"
-                onClick={() => handleSelectDay(todayYmd)}
-                className="flex cursor-pointer items-center gap-1.5 rounded-full border border-accent px-3 py-1 text-sm font-medium"
-              >
-                {dayLabel}
-                <span aria-hidden="true">✕</span>
-                <span className="sr-only">, back to today</span>
-              </button>
-            ) : (
-              <span />
-            )}
-            <button
-              type="button"
-              onClick={() => setCalendarOpen(true)}
-              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-accent"
-            >
-              <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 fill-current">
-                <path d="M6 1h2v2h4V1h2v2h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3V1Zm10 7H4v9h12V8Z" />
-              </svg>
-              More dates
-            </button>
-          </div>
-        )}
-
-        {calendarOpen && (
-          <CalendarPanel
-            days={lookahead}
-            todayYmd={todayYmd}
-            selectedYmd={selected.day.ymd}
-            onSelect={handleSelectDay}
-            onClose={() => setCalendarOpen(false)}
+      {/* Phones: one column. Desktops: the wait card and dates stay on the left beside the day's detail. */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-5 lg:sticky lg:top-6">
+          <NowCard
+            status={picked ?? status}
+            arrivalLabel={picked ? `${dayPrefix}at ${picked.row.label}` : arrivalLabel}
+            reset={picked ? { label: isDemo ? "Back to the demo time" : "Back to now", onReset: () => setPickedSlot(null) } : null}
           />
-        )}
 
-        <div>
-          <h2 id="timeline-heading" className="text-lg font-semibold">
-            {dayLabel === "Today" ? "Today's estimated wait times" : `Estimated wait times: ${dayLabel}`}
-          </h2>
-          <p className="text-sm text-muted">
-            {selected.forecastWeather
-              ? "Estimates for a typical day and the forecast weather."
-              : "No forecast for this date yet, so this uses typical weather for the time of year."}
-          </p>
-          {best && clock && (
-            <p className="mt-1 text-sm">
-              <span className="font-medium">Shortest estimated wait today:</span>{" "}
-              {isDemo && best.start <= clock.minutes ? formatTime(clock.minutes) : bestTimeLabel(best, clock.minutes)},{" "}
-              {formatWait(best.wait).toLowerCase()}
-            </p>
-          )}
+          <div className="flex flex-col gap-3">
+            <DayPicker days={visible} todayYmd={todayYmd} selectedYmd={selected.day.ymd} onSelect={handleSelectDay} />
+
+            {lookahead.length > visible.length && !calendarOpen && (
+              <div className="flex items-center justify-between gap-2">
+                {beyondThisWeek ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDay(todayYmd)}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-full border border-accent px-3 py-1 text-sm font-medium"
+                  >
+                    {dayLabel}
+                    <span aria-hidden="true">✕</span>
+                    <span className="sr-only">, back to today</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCalendarOpen(true)}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-accent"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 fill-current">
+                    <path d="M6 1h2v2h4V1h2v2h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3V1Zm10 7H4v9h12V8Z" />
+                  </svg>
+                  More dates
+                </button>
+              </div>
+            )}
+
+            {calendarOpen && (
+              <CalendarPanel
+                days={lookahead}
+                todayYmd={todayYmd}
+                selectedYmd={selected.day.ymd}
+                onSelect={handleSelectDay}
+                onClose={() => setCalendarOpen(false)}
+              />
+            )}
+          </div>
         </div>
 
-        <DayStrip timeline={selected} nowMinutes={nowMinutes} pickedStart={pickedStart} onPick={handlePick} />
+        <div className="flex flex-col gap-5">
+          <section aria-labelledby="timeline-heading" className="flex flex-col gap-3">
+            <div>
+              <h2 id="timeline-heading" className="text-lg font-semibold">
+                {dayLabel === "Today" ? "Today's estimated wait times" : `Estimated wait times: ${dayLabel}`}
+              </h2>
+              <p className="text-sm text-muted">
+                {selected.forecastWeather
+                  ? "Estimates for a typical day and the forecast weather."
+                  : "No forecast for this date yet, so this uses typical weather for the time of year."}
+              </p>
+              {best && clock && (
+                <p className="mt-1 text-sm">
+                  <span className="font-medium">Shortest estimated wait today:</span>{" "}
+                  {isDemo && best.start <= clock.minutes ? formatTime(clock.minutes) : bestTimeLabel(best, clock.minutes)},{" "}
+                  {formatWait(best.wait).toLowerCase()}
+                </p>
+              )}
+            </div>
 
-        <LongWaitNotice reasons={selected.reasons} dayLabel={dayLabel} />
+            <DayStrip timeline={selected} nowMinutes={nowMinutes} pickedStart={pickedStart} onPick={handlePick} />
 
-        <Timeline
-          timeline={selected}
-          nowMinutes={nowMinutes}
-          nowLabel={isDemo ? "Demo time" : "Now"}
-          pickedStart={pickedStart}
-          onPick={handlePick}
-        />
-      </section>
+            <LongWaitNotice reasons={selected.reasons} dayLabel={dayLabel} />
 
-      <StaffSection timeline={selected} />
+            <Timeline
+              timeline={selected}
+              nowMinutes={nowMinutes}
+              nowLabel={isDemo ? "Demo time" : "Now"}
+              pickedStart={pickedStart}
+              onPick={handlePick}
+            />
+          </section>
+
+          <StaffSection timeline={selected} />
+        </div>
+      </div>
+
       <PageFooter timeline={selected} modelActive={modelActive} />
     </main>
   );
