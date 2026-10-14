@@ -135,7 +135,7 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
 **Interfaces:**
 - Produces:
   - `interface Store { getJson<T>(key: string): Promise<T | null>; setJson(key: string, value: unknown): Promise<void>; pushRecord(record: ReceptionRecord): Promise<void>; listRecords(): Promise<ReceptionRecord[]> }`
-  - `interface ReceptionRecord { atMs: number; ymd: string; minutes: number; action: "round" | "confirm" | "clear" | "start" | "end"; spaces: number | null; line: number | null; publishedMinutes: number | null; modelMinutes: number | null; staffWait: number; tempC: number; rainMm: number }`, with `minutes` = Auckland minutes since midnight.
+  - `interface ReceptionRecord { atMs: number; ymd: string; minutes: number; slotStart: number; action: "round" | "confirm" | "clear" | "start" | "end"; spaces: number | null; line: number | null; publishedMinutes: number | null; modelMinutes: number | null; staffWait: number; tempC: number; rainMm: number }`, with `minutes` = Auckland minutes since midnight and `slotStart` = the start of the timeline slot it falls in (the model's `hour` feature uses the slot start).
   - `createFileStore(path: string): Store`
   - `createRedisStore(url: string, token: string): Store`, using list key `reception:records` and `JSON` values.
   - `getStore(): Store`
@@ -164,26 +164,26 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
 **Interfaces:**
 - Consumes: `Round`, `roundOverride`, `Spaces`, `SPACES` (Task 1).
 - Produces:
-  - `interface ReceptionState { mode: "normal" | "rounds"; rounds: Round[]; clearedUntilMs: number | null }`; `const INITIAL_STATE: ReceptionState` (normal mode, no rounds, `clearedUntilMs: null`).
+  - `interface ReceptionState { mode: "normal" | "rounds"; rounds: Round[]; clearedAtMs: number | null; clearedUntilMs: number | null }`; `const INITIAL_STATE: ReceptionState` (normal mode, no rounds, both clear times null).
   - `type ReceptionAction = { kind: "confirm" } | { kind: "clear" } | { kind: "start" } | { kind: "round"; spaces: Spaces; line: number } | { kind: "end" }`
   - `parseAction(input: { kind?: unknown; spaces?: unknown; line?: unknown }): ReceptionAction | null`
     - Rejects unknown kinds and spaces not in `SPACES`.
     - Rejects a line that isn't an integer from 0 to 300.
   - `applyAction(state: ReceptionState, action: ReceptionAction, nowMs: number, slotEndMs: number): ReceptionState | null`. It returns `null` when the action isn't allowed in this mode:
-    - **confirm and clear:** allowed only in normal mode. A clear sets `clearedUntilMs = slotEndMs`.
-    - **start:** normal mode only. It switches to rounds mode with no rounds and also resets `clearedUntilMs` to null.
+    - **confirm and clear:** allowed only in normal mode. A clear sets `clearedAtMs = nowMs` and `clearedUntilMs = slotEndMs`.
+    - **start:** normal mode only. It switches to rounds mode with no rounds and resets both clear times to null.
     - **round:** rounds mode only. It appends the round and keeps the last 3.
-    - **end:** rounds mode only. It switches to normal mode with no rounds and sets `clearedUntilMs = slotEndMs`.
+    - **end:** rounds mode only. It switches to normal mode with no rounds and sets `clearedAtMs = nowMs`, `clearedUntilMs = slotEndMs`.
   - `liveOverride(state: ReceptionState, nowMs: number): LiveOverride | null`
     - **Rounds mode:** returns `roundOverride(state.rounds, nowMs)`.
-    - **Normal mode, `nowMs < clearedUntilMs`:** returns `{ minutes: 0, underFifteen: false, updatedMs: clearedUntilMs set time, untilMs: clearedUntilMs }`. Store the clear time as `clearedAtMs` on the state, so add `clearedAtMs: number | null` to `ReceptionState`.
+    - **Normal mode, `nowMs < clearedUntilMs`:** returns `{ minutes: 0, underFifteen: false, updatedMs: clearedAtMs, untilMs: clearedUntilMs }`.
     - **Otherwise:** returns `null`.
   - `suggestedLine(state: ReceptionState, spaces: Spaces): number`: the last round's line minus spaces, floored at 0; 0 when there are no rounds.
 
 - [ ] **Step 1: Write failing tests:**
   - **The full flow:**
     1. Start: no override.
-    2. Round at 14:45 (10 spaces, 24 in line): 25 min at 14:45. With one round the average is 10, so it's 15 + 15 × 2 = 45. Assert 45.
+    2. Round at 14:45 (10 spaces, 24 in line): the override at 14:45 is 45 minutes (15 + 15 × 2).
     3. End at 15:00: 0 minutes until `slotEndMs`, then null after it.
   - **Mode rules:**
     - `applyAction(INITIAL_STATE, { kind: "round", … })` is `null`.
@@ -282,7 +282,7 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
     1. Rejects when `!authed` with `"Please log in again."`.
     2. Rejects when the pool is closed or `now` is outside opening hours (`currentStatus(...).kind === "closed"`) with `"The pool is closed."`.
     3. Calls `parseAction`, then `applyAction`, using the current row's `end` as the slot end. It rejects on `null` with `"That isn't available right now."`.
-    4. Saves the state to `reception:state`, then pushes a `ReceptionRecord`:
+    4. Saves the state to `reception:state`, then pushes a `ReceptionRecord` (`slotStart` = the current row's `start`):
        - `modelMinutes` and `staffWait`: from the current row (the row's `wait.minutes` is the model value when `source` is `"model"`, else `null`), plus `slot.wait` from the row's slot data.
        - `tempC` and `rainMm`: via `weatherAt`.
        - `publishedMinutes`: from `liveOverride(newState, nowMs)` or the row's wait.
@@ -345,6 +345,7 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
     - **clear and end:** 0.
     - **confirm:** `publishedMinutes`.
     - **start:** skipped.
+    - Features come from `slotStart`, so they match the model's rows.
     - Weight `5`, `source: "reception"`.
   - `silenceRows(records: ReceptionRecord[], timelines: DayTimeline[]): TrainingRow[]`
     - Covers every open slot on days from the first to the last record date, where the slot's model wait is 0 and no record falls within 60 minutes either side of the slot.
@@ -355,7 +356,7 @@ const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), 180)
     - Otherwise returns CSV with `Content-Disposition: attachment; filename="reception-records.csv"`.
 
 - [ ] **Step 1: Write failing tests:**
-  - **`recordRows`:** a round record becomes one row with weight 5 and the record's features. Hour is `minutes / 60`, as fractional hours exactly like `buildFeatures`. A start record gives no row.
+  - **`recordRows`:** a round record at 14:45 in the 2pm slot becomes one row with weight 5, `hour` equal to `buildFeatures` for slot start 840, and `wait_min` = `publishedMinutes`. A start record gives no row.
   - **`silenceRows`:** for 2026-10-20 (term weekday, model null, so waits come from the table with 0 most of the day), with one record at 10:00:
     - The 9am, 10am and 11am slots are excluded.
     - 2pm is included with weight 0.5.
