@@ -6,7 +6,7 @@ import { sourceLabel } from "@/components/NowCard";
 import { ROUND_MINUTES, roundOverride, SPACES, suggestedLine, type ReceptionState, type Spaces } from "@/lib/reception";
 import { aucklandNow, formatTime } from "@/lib/time";
 import type { NowStatus } from "@/lib/timeline";
-import { formatWait, roundWait } from "@/lib/waitSources";
+import { formatWait, liveEstimate, roundWait, type LiveOverride, type WaitEstimate } from "@/lib/waitSources";
 
 const BUTTON = "min-h-14 cursor-pointer rounded-xl px-4 text-lg font-semibold disabled:cursor-default disabled:opacity-50";
 const PRIMARY = `${BUTTON} bg-accent text-background`;
@@ -28,6 +28,8 @@ function clockTime(ms: number): string {
 
 interface ReceptionDashboardProps {
   status: NowStatus;
+  /** Reception's own wait, if any; shown even while the pool is closed. */
+  live: LiveOverride | null;
   state: ReceptionState;
   /** When the server rendered this; used for the wait preview. */
   nowMs: number;
@@ -35,9 +37,17 @@ interface ReceptionDashboardProps {
   storeError: boolean;
 }
 
-export function ReceptionDashboard({ status, state, nowMs, storeError }: ReceptionDashboardProps) {
+export function ReceptionDashboard({ status, live, state, nowMs, storeError }: ReceptionDashboardProps) {
   const [result, formAction, pending] = useActionState<ActState, FormData>(act, null);
   const lastRound = state.rounds.at(-1);
+  // While closed the website shows "Closed", but reception's numbers still work out a wait to try.
+  const shown: WaitEstimate | null = status.kind === "open" ? status.wait : live && liveEstimate(live);
+  const nextHeadcount = state.mode === "rounds" && (
+    <p className="mt-2 text-sm">
+      Next headcount about{" "}
+      <span className="font-semibold">{lastRound ? clockTime(lastRound.atMs + ROUND_MINUTES * 60_000) : "now"}</span>
+    </p>
+  );
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
@@ -58,53 +68,59 @@ export function ReceptionDashboard({ status, state, nowMs, storeError }: Recepti
 
       <section className="rounded-2xl border border-line bg-surface p-5">
         {status.kind === "closed" ? (
-          <p className="text-2xl font-semibold">{status.message}</p>
+          <>
+            <p className="text-sm text-muted">Website is showing</p>
+            <p className="text-2xl font-semibold">{status.message}</p>
+            <p className="mt-3 text-sm text-muted">
+              The pool is closed, so you can try the buttons here. Reception&apos;s wait only shows on the website during
+              opening hours, and entries made while closed are not used to train the model.
+            </p>
+            {shown && (
+              <p className="mt-3">
+                <span className="text-sm text-muted">Reception&apos;s wait: </span>
+                <span className="text-2xl font-bold">{formatWait(shown)}</span>
+              </p>
+            )}
+            {nextHeadcount}
+          </>
         ) : (
           <>
             <p className="text-sm text-muted">Website is showing</p>
             <p className="text-5xl font-bold leading-tight">{formatWait(status.wait)}</p>
             <p className="text-sm text-muted">{sourceLabel(status.wait)}</p>
-            {state.mode === "rounds" && (
-              <p className="mt-2 text-sm">
-                Next headcount about{" "}
-                <span className="font-semibold">
-                  {lastRound ? clockTime(lastRound.atMs + ROUND_MINUTES * 60_000) : "now"}
-                </span>
-              </p>
-            )}
+            {nextHeadcount}
           </>
         )}
       </section>
 
-      {status.kind === "open" &&
-        (state.mode === "normal" ? (
-          <form action={formAction} className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <button type="submit" name="kind" value="confirm" disabled={pending} className={PRIMARY}>
-                ✓ Looks right
-              </button>
-              {status.wait.minutes > 0 || status.wait.underFifteen ? (
-                <button type="submit" name="kind" value="clear" disabled={pending} className={SECONDARY}>
-                  ✕ Clear wait
-                </button>
-              ) : (
-                <span />
-              )}
-            </div>
-            <button type="submit" name="kind" value="start" disabled={pending} className={CAPACITY}>
-              We&apos;re at capacity: start wait times
+      {state.mode === "normal" ? (
+        <form action={formAction} className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <button type="submit" name="kind" value="confirm" disabled={pending} className={PRIMARY}>
+              ✓ Looks right
             </button>
-            <p className="text-sm text-muted">Nothing to do while it&apos;s quiet. Only tap if the website is wrong.</p>
-          </form>
-        ) : (
-          <RoundForm
-            key={lastRound?.atMs ?? "first"}
-            state={state}
-            nowMs={nowMs}
-            formAction={formAction}
-            pending={pending}
-          />
-        ))}
+            {shown && (shown.minutes > 0 || shown.underFifteen) ? (
+              <button type="submit" name="kind" value="clear" disabled={pending} className={SECONDARY}>
+                ✕ Clear wait
+              </button>
+            ) : (
+              <span />
+            )}
+          </div>
+          <button type="submit" name="kind" value="start" disabled={pending} className={CAPACITY}>
+            We&apos;re at capacity: start wait times
+          </button>
+          <p className="text-sm text-muted">Nothing to do while it&apos;s quiet. Only tap if the website is wrong.</p>
+        </form>
+      ) : (
+        <RoundForm
+          key={lastRound?.atMs ?? "first"}
+          state={state}
+          nowMs={nowMs}
+          formAction={formAction}
+          pending={pending}
+        />
+      )}
 
       <p className="min-h-6 text-sm" aria-live="polite">
         {result && !result.ok && <span className="text-band-long-ink">{result.error}</span>}

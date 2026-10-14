@@ -31,6 +31,12 @@ describe("recordRows", () => {
   });
 });
 
+describe("recordRows outside opening hours", () => {
+  it("leaves out entries made while the pool was closed, which were only tests", () => {
+    expect(recordRows([record({ outsideHours: true })])).toEqual([]);
+  });
+});
+
 describe("silenceRows", () => {
   const timeline = buildDayTimeline("2026-10-20", { model: null, forecast: {} });
   const rows = silenceRows([record({ ymd: "2026-10-20", minutes: 600, slotStart: 600, action: "confirm" })], [timeline]);

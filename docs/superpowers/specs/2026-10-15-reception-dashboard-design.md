@@ -178,7 +178,7 @@ Reception never sees the word "round".
 - **Looks right:** records a confirmation only. It doesn't change the website or extend anything, and it's only offered outside rounds.
 - **Start a queue:** changes nothing on the website by itself. The first saved round publishes the first wait.
 - **Line count 0 in a round:** shows "Under 15 min" (see goal 4) and stays in queue mode until reception taps Queue's gone.
-- **Closed or after hours:** the dashboard says the pool is closed and offers no actions.
+- **Closed or after hours:** the dashboard still works, so staff can try it at any time (changed at the user's request). It shows that the website says "Closed" plus the wait reception's numbers work out to. The public page still shows reception's wait only during opening hours, and entries made while closed are marked `outsideHours` and never used for training.
 
 ## Left to the builder
 

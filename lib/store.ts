@@ -21,6 +21,8 @@ export interface ReceptionRecord {
   staffWait: number;
   tempC: number;
   rainMm: number;
+  /** Entered while the pool was closed (staff trying the dashboard); never used for training. */
+  outsideHours?: boolean;
 }
 
 export interface Store {

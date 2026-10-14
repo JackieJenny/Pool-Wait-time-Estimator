@@ -32,13 +32,16 @@ export async function runAction(
   const { nowMs, authed, today } = deps;
   if (!authed) return { ok: false, error: "Please log in again." };
 
+  // The dashboard works at any hour so staff can try it. While the pool is closed
+  // there is no timeline slot, so the clock hour stands in for one.
   const { ymd, minutes } = aucklandNow(new Date(nowMs));
   const status = currentStatus([today], ymd, minutes);
-  if (status.kind === "closed") return { ok: false, error: "The pool is closed." };
-  const { row } = status;
+  const hourStart = minutes - (minutes % 60);
+  const row = status.kind === "open" ? status.row : null;
+  const slot = row ? { start: row.start, end: row.end } : { start: hourStart, end: hourStart + 60 };
 
   try {
-    return await save(deps, input, row, minutes, ymd);
+    return await save(deps, input, row, slot, minutes, ymd);
   } catch {
     return { ok: false, error: "Couldn't save. Please try again." };
   }
@@ -47,33 +50,35 @@ export async function runAction(
 async function save(
   { store, nowMs, today, forecast }: ActionDeps,
   input: { kind?: unknown; spaces?: unknown; line?: unknown },
-  row: TimelineRow,
+  row: TimelineRow | null,
+  window: { start: number; end: number },
   minutes: number,
   ymd: string,
 ): Promise<ActionResult> {
   const action = parseAction(input);
   const state = (await store.getJson<ReceptionState>(STATE_KEY)) ?? INITIAL_STATE;
-  const slotEndMs = nowMs - (nowMs % MINUTE_MS) + (row.end - minutes) * MINUTE_MS;
+  const slotEndMs = nowMs - (nowMs % MINUTE_MS) + (window.end - minutes) * MINUTE_MS;
   const next = action && applyAction(state, action, nowMs, slotEndMs);
   if (!action || !next) return { ok: false, error: "That isn't available right now." };
 
   await store.setJson(STATE_KEY, next);
   const live = liveOverride(next, nowMs);
-  const slot = slotsForDay(today.day).find((candidate) => toMinutes(candidate.start) === row.start);
+  const slot = row && slotsForDay(today.day).find((candidate) => toMinutes(candidate.start) === row.start);
   const weather = weatherAt(forecast, ymd, minutes);
   const record: ReceptionRecord = {
     atMs: nowMs,
     ymd,
     minutes,
-    slotStart: row.start,
+    slotStart: window.start,
     action: action.kind,
     spaces: action.kind === "round" ? action.spaces : null,
     line: action.kind === "round" ? action.line : null,
-    publishedMinutes: live ? roundWait(live.minutes) : row.wait.minutes,
-    modelMinutes: row.wait.source === "model" ? row.wait.minutes : null,
+    publishedMinutes: live ? roundWait(live.minutes) : (row?.wait.minutes ?? 0),
+    modelMinutes: row?.wait.source === "model" ? row.wait.minutes : null,
     staffWait: slot?.wait ?? 0,
     tempC: weather.tempC,
     rainMm: weather.rainMm,
+    ...(row ? {} : { outsideHours: true }),
   };
   await store.pushRecord(record);
   return { ok: true, state: next, action: action.kind };

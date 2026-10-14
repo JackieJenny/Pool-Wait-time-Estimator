@@ -48,7 +48,7 @@ function row(
 /** One row per reception action that says what the wait was. Starting a queue says nothing yet. */
 export function recordRows(records: ReceptionRecord[]): TrainingRow[] {
   return records
-    .filter((record) => record.action !== "start" && record.publishedMinutes !== null)
+    .filter((record) => record.action !== "start" && record.publishedMinutes !== null && !record.outsideHours)
     .map((record) =>
       row(record.ymd, record.slotStart, { tempC: record.tempC, rainMm: record.rainMm }, {
         staff_wait: record.staffWait,

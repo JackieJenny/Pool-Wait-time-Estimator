@@ -23,10 +23,18 @@ describe("runAction", () => {
     expect(await runAction(d, { kind: "start" })).toEqual({ ok: false, error: "Please log in again." });
     expect(await d.store.listRecords()).toEqual([]);
   });
-  it("refuses when the pool is closed", async () => {
-    const d = deps({ nowMs: at(19, 0) });
-    expect(await runAction(d, { kind: "start" })).toEqual({ ok: false, error: "The pool is closed." });
-    expect(await d.store.listRecords()).toEqual([]);
+  it("works outside opening hours, so staff can try it any time", async () => {
+    const d = deps({ nowMs: at(19, 10) });
+    expect((await runAction(d, { kind: "start" })).ok).toBe(true);
+    expect((await runAction(d, { kind: "round", spaces: "10", line: "24" })).ok).toBe(true);
+    const records = await d.store.listRecords();
+    expect(records[1]).toMatchObject({
+      slotStart: 1140, publishedMinutes: 45, modelMinutes: null, staffWait: 0, outsideHours: true,
+    });
+  });
+  it("clears until the end of the hour outside opening hours", async () => {
+    const result = await runAction(deps({ nowMs: at(19, 10) }), { kind: "clear" });
+    expect(result.ok && result.state.clearedUntilMs).toBe(at(20, 0));
   });
   it("saves a round and records what was published", async () => {
     const d = deps();
