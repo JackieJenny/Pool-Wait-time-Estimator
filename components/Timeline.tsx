@@ -1,13 +1,7 @@
 import { formatTime } from "@/lib/time";
-import type { DayTimeline, Tag } from "@/lib/timeline";
+import type { DayTimeline } from "@/lib/timeline";
 import { formatWait } from "@/lib/waitSources";
 import { BAND_CLASSES } from "./NowCard";
-
-const TAG_LABELS: Record<Tag, string> = {
-  adults: "Adults only",
-  rock: "Rock wall open",
-  class: "Aqua class",
-};
 
 interface TimelineProps {
   timeline: DayTimeline;
@@ -44,7 +38,7 @@ export function Timeline({ timeline, nowMinutes, nowLabel, pickedStart, onPick }
           {rows.map((row) => {
             const isCurrent = nowMinutes !== null && nowMinutes >= row.start;
             const isPicked = pickedStart === row.start;
-            const notes = row.tags.map((tag) => TAG_LABELS[tag]);
+            const notes = [...row.notes];
             if (row.pastClose) notes.push("May not get in before close");
 
             return (

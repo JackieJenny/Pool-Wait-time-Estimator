@@ -5,15 +5,15 @@ import { getDayInfo, slotsForDay } from "./dayType";
 describe("getDayInfo", () => {
   it("uses the weekday pattern on a term-time weekday", () => {
     expect(getDayInfo("2026-10-14")).toMatchObject({
-      pattern: "weekday", open: 330, close: 1305, capacity: 120, earlyClose: false, closed: false,
+      pattern: "weekday", open: 330, close: 1305, earlyClose: false, closed: false,
     });
   });
   it("uses the weekend pattern on a Saturday", () => {
-    expect(getDayInfo("2026-10-17")).toMatchObject({ pattern: "weekend", open: 480, close: 1125, capacity: 150 });
+    expect(getDayInfo("2026-10-17")).toMatchObject({ pattern: "weekend", open: 480, close: 1125 });
   });
   it("gives a school-holiday weekday weekend crowds but weekday hours", () => {
     expect(getDayInfo("2026-10-01")).toMatchObject({
-      pattern: "weekend", hoursPattern: "weekday", holidayReason: "school-holiday", open: 330, close: 1305, capacity: 150,
+      pattern: "weekend", hoursPattern: "weekday", holidayReason: "school-holiday", open: 330, close: 1305,
     });
   });
   it("gives a public holiday weekend crowds and weekend hours", () => {

@@ -1,0 +1,8 @@
+{
+  "capacityByLifeguards": [0, 40, 80, 120, 150],
+  "programmesPoolLifeguards": 1,
+  "roster": {
+    "weekday": [{ "start": "05:30", "end": "21:45", "expected": 3, "max": 3 }],
+    "weekend": [{ "start": "05:30", "end": "21:45", "expected": 4, "max": 4 }]
+  }
+}

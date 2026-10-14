@@ -16,7 +16,6 @@ export interface DayInfo {
   close: number;
   /** Closing early for lifeguard training. */
   earlyClose: boolean;
-  capacity: number;
   /** Why a Monday-to-Friday date uses the weekend pattern. */
   holidayReason?: HolidayReason;
 }
@@ -57,7 +56,6 @@ export function getDayInfo(ymd: string, calendar: Calendar = CALENDAR): DayInfo 
     open: toMinutes(hours.open),
     close: earlyClose ? trainingClose : normalClose,
     earlyClose,
-    capacity: SCHEDULE[pattern].capacity,
     ...(holidayReason && { holidayReason }),
   };
 }

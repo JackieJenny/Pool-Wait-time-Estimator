@@ -1,13 +1,11 @@
 import { connection } from "next/server";
 import { WaitBoard } from "@/components/WaitBoard";
-import { loadModel } from "@/lib/loadModel";
+import { CALENDAR } from "@/data";
+import { loadModel, loadPeopleModel } from "@/lib/loadModel";
 import { aucklandNow, parseDemoDate, parseDemoTime } from "@/lib/time";
-import { buildDays } from "@/lib/timeline";
+import { buildDays, daysToBuild } from "@/lib/timeline";
 import { getLiveOverride } from "@/lib/waitSources";
 import { fetchForecast } from "@/lib/weather";
-
-// One spare day, so a full week is still there if the visitor keeps the page open past midnight.
-const DAYS_TO_BUILD = 8;
 
 export default async function Page({ searchParams }: PageProps<"/">) {
   // Render on every request. A cached page could be days old on a quiet site,
@@ -21,9 +19,21 @@ export default async function Page({ searchParams }: PageProps<"/">) {
   const demoYmd = parseDemoDate(params.date);
 
   const model = loadModel();
+  const peopleModel = loadPeopleModel();
   const [forecast, live] = await Promise.all([fetchForecast(), getLiveOverride()]);
   const { ymd } = aucklandNow(new Date());
-  const days = buildDays(demoYmd ?? ymd, DAYS_TO_BUILD, { model, forecast });
+  // Every day up to the calendar's last date, so switching dates needs no further loading.
+  const startYmd = demoYmd ?? ymd;
+  const days = buildDays(startYmd, daysToBuild(startYmd, CALENDAR.lookaheadEnd), { model, peopleModel, forecast });
 
-  return <WaitBoard days={days} live={live} modelActive={model !== null} demoMinutes={demoMinutes} demoYmd={demoYmd} />;
+  return (
+    <WaitBoard
+      days={days}
+      live={live}
+      modelActive={model !== null}
+      demoMinutes={demoMinutes}
+      demoYmd={demoYmd}
+      lookaheadEnd={CALENDAR.lookaheadEnd}
+    />
+  );
 }

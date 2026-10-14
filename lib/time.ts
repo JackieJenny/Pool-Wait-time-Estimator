@@ -15,6 +15,10 @@ const partsFormat = new Intl.DateTimeFormat("en-CA", {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 export function aucklandNow(date: Date): { ymd: string; minutes: number } {
   const parts: Record<string, string> = {};
@@ -84,4 +88,24 @@ export function formatDayLabel(ymd: string, todayYmd: string): string {
   if (ymd === addDays(todayYmd, 1)) return "Tomorrow";
   const { weekday, date } = dayParts(ymd);
   return `${weekday} ${date}`;
+}
+
+/** Whole days from one date to another; negative if "to" is earlier. */
+export function daysBetween(fromYmd: string, toYmd: string): number {
+  return Math.round((toUtcDate(toYmd).getTime() - toUtcDate(fromYmd).getTime()) / 86_400_000);
+}
+
+/** "2026-10" -> weeks of dates, Monday first, with null for days outside the month. */
+export function monthGrid(yearMonth: string): (string | null)[][] {
+  const first = `${yearMonth}-01`;
+  const cells: (string | null)[] = Array.from({ length: dowOf(first) }, () => null);
+  for (let day = first; day.startsWith(yearMonth); day = addDays(day, 1)) cells.push(day);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+}
+
+/** "2026-10" -> "October 2026" */
+export function formatMonth(yearMonth: string): string {
+  const [year, month] = yearMonth.split("-");
+  return `${MONTH_NAMES[Number(month) - 1]} ${year}`;
 }

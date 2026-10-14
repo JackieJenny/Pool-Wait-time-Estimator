@@ -26,5 +26,6 @@
     "2026-11-12", "2026-12-10"
   ],
   "lifeguardClose": "19:00",
-  "closedDates": {}
+  "closedDates": {},
+  "lookaheadEnd": "2026-12-31"
 }

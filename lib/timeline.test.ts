@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR } from "@/data";
-import { loadModel } from "./loadModel";
-import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
+import { loadModel, loadPeopleModel } from "./loadModel";
+import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, daysToBuild, queueFor, staffSummary, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
 
 // No model and no forecast: waits come from the staff table.
 const ctx: BuildContext = { model: null, forecast: {} };
@@ -14,14 +14,36 @@ describe("buildDayTimeline", () => {
     expect(tuesday.rows[0]).toMatchObject({ start: 330, end: 420, label: "5:30am" });
     expect(tuesday.rows.at(-1)).toMatchObject({ start: 1260, end: 1305 });
   });
-  it("tags adults-only, rock wall and class rows", () => {
-    expect(tuesday.rows.find((row) => row.start === 1140)!.tags).toEqual(["adults", "class"]);
-    expect(tuesday.rows.find((row) => row.start === 480)!.tags).toEqual(["class"]);
-    expect(tuesday.rows.find((row) => row.start === 960)!.tags).toEqual(["rock"]);
-    expect(tuesday.rows.find((row) => row.start === 600)!.tags).toEqual([]);
+  it("notes when things start and stop, not every hour they run", () => {
+    const notes = (start: number) => tuesday.rows.find((row) => row.start === start)!.notes;
+    const lessons = "Programmes pool closed: Learn to Swim";
+    expect(notes(480)).toEqual(["Aqua class starts 8:30am"]);
+    expect(notes(540)).toEqual(["Aqua class ends 9:15am"]);
+    expect(notes(600)).toEqual([]);
+    expect(notes(900)).toEqual([lessons]);
+    expect(notes(960)).toEqual(["Rock wall opens", lessons]);
+    expect(notes(1020)).toEqual([lessons]);
+    expect(notes(1080)).toEqual(["Rock wall closes", lessons]);
+    expect(notes(1140)).toEqual(["Adults only", "Aqua class starts 7pm", lessons]);
+    expect(notes(1200)).toEqual(["Adults only", "Aqua class ends 8pm"]);
+    expect(notes(1260)).toEqual(["Adults only"]);
+  });
+  it("notes the weekend rock wall and morning lessons", () => {
+    const saturday = buildDayTimeline("2026-10-17", ctx);
+    const notes = (start: number) => saturday.rows.find((row) => row.start === start)!.notes;
+    const lessons = "Programmes pool closed: Learn to Swim";
+    expect([480, 540, 600, 720].map(notes)).toEqual([[lessons], [lessons], [lessons], [lessons]]);
+    expect(notes(660)).toEqual(["Rock wall opens", lessons]);
+    expect(notes(780)).toEqual([]);
+    expect(notes(960)).toEqual(["Rock wall closes"]);
+  });
+  it("stops lesson and class notes at an early close", () => {
+    const training = buildDayTimeline("2026-10-15", ctx);
+    expect(training.rows.at(-1)!.notes).toEqual(["Rock wall closes", "Programmes pool closed: Learn to Swim"]);
+    expect(training.rows.flatMap((row) => row.notes).filter((note) => note.includes("7pm"))).toEqual([]);
   });
   it("carries the staff people range for the busy section", () => {
-    expect(tuesday.rows.find((row) => row.start === 960)!.people).toEqual({ low: 80, high: 120 });
+    expect(tuesday.rows.find((row) => row.start === 960)!.people).toEqual({ low: 50, high: 85 });
   });
   it("lists the day's classes", () => {
     expect(tuesday.classes).toEqual([
@@ -50,7 +72,9 @@ describe("buildDayTimeline", () => {
     expect(holiday.rows[0]).toMatchObject({ start: 330, label: "5:30am", wait: { minutes: 0 } });
     expect(holiday.rows.find((row) => row.start === 720)!.wait.minutes).toBe(60);
     expect(holiday.rows.find((row) => row.start === 1080)).toMatchObject({ end: 1140, wait: { minutes: 30 } });
-    expect(holiday.rows.find((row) => row.start === 1140)!.tags).toEqual(["adults", "class"]);
+    expect(holiday.rows.find((row) => row.start === 1140)!.notes).toEqual([
+      "Adults only", "Aqua class starts 7pm", "Programmes pool closed: Learn to Swim",
+    ]);
     expect(holiday.rows.at(-1)).toMatchObject({ start: 1260, end: 1305 });
     expect(holiday.classes).toHaveLength(2);
   });
@@ -223,5 +247,101 @@ describe("arrivalStatus", () => {
   it("returns nothing for a time that is not a slot that day", () => {
     expect(arrivalStatus(saturday, 330)).toBeNull();
     expect(arrivalStatus(saturday, 905)).toBeNull();
+  });
+});
+
+describe("daysToBuild", () => {
+  it("covers every day up to the look-ahead end, plus one spare", () => {
+    expect(daysToBuild("2026-10-15", "2026-12-31")).toBe(79);
+  });
+  it("still builds at least eight days near or past the end", () => {
+    expect(daysToBuild("2026-12-30", "2026-12-31")).toBe(8);
+    expect(daysToBuild("2027-03-01", "2026-12-31")).toBe(8);
+  });
+});
+
+describe("forecastWeather", () => {
+  it("is true when the forecast covers the day", () => {
+    const forecast = { "2026-10-17T12": { tempC: 18, rainMm: 0 } };
+    expect(buildDayTimeline("2026-10-17", { ...ctx, forecast }).forecastWeather).toBe(true);
+  });
+  it("is false when the day is beyond the forecast", () => {
+    const forecast = { "2026-10-16T12": { tempC: 18, rainMm: 0 } };
+    expect(buildDayTimeline("2026-11-20", { ...ctx, forecast }).forecastWeather).toBe(false);
+  });
+});
+
+describe("people per slot", () => {
+  it("gives each row its slot capacity", () => {
+    const holiday = buildDayTimeline("2026-10-01", ctx);
+    expect(holiday.rows.find((row) => row.start === 420)!.capacity).toBe(120);
+    expect(holiday.rows.find((row) => row.start === 960)!.capacity).toBe(150);
+  });
+  it("never puts more people in the pool than its capacity", () => {
+    const weekday = buildDayTimeline("2026-10-14", ctx);
+    // Demand up to exactly capacity does not call capacity; only going above it does.
+    expect(weekday.rows.find((row) => row.start === 600)).toMatchObject({
+      demand: { low: 40, high: 80 }, people: { low: 40, high: 80 }, capacity: 80, atCapacity: false,
+    });
+    expect(weekday.rows.find((row) => row.start === 960)).toMatchObject({ people: { low: 50, high: 85 }, atCapacity: false });
+    const saturday = buildDayTimeline("2026-10-17", ctx);
+    expect(saturday.rows.find((row) => row.start === 900)).toMatchObject({
+      demand: { low: 120, high: 140 }, people: { low: 120, high: 120 }, capacity: 120, atCapacity: true,
+    });
+    for (const row of [...weekday.rows, ...saturday.rows]) expect(row.people.high).toBeLessThanOrEqual(row.capacity);
+  });
+  it("never predicts more people than capacity", () => {
+    const saturday = buildDayTimeline("2026-10-17", { ...ctx, peopleModel: loadPeopleModel() });
+    for (const row of saturday.rows) expect(row.predictedPeople!).toBeLessThanOrEqual(row.capacity);
+  });
+  it("has no predicted count without the people model", () => {
+    expect(buildDayTimeline("2026-10-17", ctx).rows.every((row) => row.predictedPeople === null)).toBe(true);
+  });
+  it("predicts a whole number of people with the people model", () => {
+    const saturday = buildDayTimeline("2026-10-17", { ...ctx, peopleModel: loadPeopleModel() });
+    for (const row of saturday.rows) {
+      expect(Number.isInteger(row.predictedPeople)).toBe(true);
+      expect(row.predictedPeople).toBeGreaterThanOrEqual(0);
+    }
+    // Broadly in line with staff: late morning on a Saturday is far busier than 8am.
+    const at = (start: number) => saturday.rows.find((row) => row.start === start)!.predictedPeople!;
+    expect(at(660)).toBeGreaterThan(at(480) + 30); // 11am, before the Programmes pool opens
+    expect(at(660)).toBeGreaterThan(120);
+  });
+});
+
+describe("staffSummary", () => {
+  it("summarises a busy Saturday", () => {
+    const summary = staffSummary(buildDayTimeline("2026-10-17", ctx))!;
+    expect(summary.peak).toEqual({ low: 140, high: 150, starts: [660] });
+    expect(summary.atCapacity).toEqual([660, 720, 900, 960]);
+    expect(summary.quietest).toEqual({ start: 1080, low: 40, high: 100 });
+    expect(summary.predictedPeak).toBeNull();
+  });
+  it("includes the predicted peak when the people model is loaded", () => {
+    const summary = staffSummary(buildDayTimeline("2026-10-17", { ...ctx, peopleModel: loadPeopleModel() }))!;
+    expect(summary.predictedPeak!.people).toBeGreaterThan(120);
+    expect([600, 660]).toContain(summary.predictedPeak!.start);
+  });
+  it("calls capacity at no point on a term-time weekday", () => {
+    expect(staffSummary(buildDayTimeline("2026-10-14", ctx))!.atCapacity).toEqual([]);
+  });
+  it("is null on a closed day", () => {
+    const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed" } };
+    expect(staffSummary(buildDayTimeline("2026-10-17", { ...ctx, calendar }))).toBeNull();
+  });
+});
+
+describe("queueFor", () => {
+  const rowsOn = (ymd: string) => buildDayTimeline(ymd, ctx).rows;
+  const at = (ymd: string, start: number) => rowsOn(ymd).find((row) => row.start === start)!;
+  it("is the staff demand above capacity", () => {
+    // Saturday 12pm: demand 140-160, capacity 120.
+    expect(queueFor(at("2026-10-17", 720))).toEqual({ low: 20, high: 40 });
+  });
+  it("never goes below zero", () => {
+    // Saturday 11am: demand 140-160, capacity 150.
+    expect(queueFor(at("2026-10-17", 660))).toEqual({ low: 0, high: 10 });
+    expect(queueFor(at("2026-10-17", 480))).toEqual({ low: 0, high: 0 });
   });
 });

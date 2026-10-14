@@ -2,13 +2,14 @@
 
 import type { Calendar } from "@/data";
 import { CLASSES, NO_CLASS_DATES } from "@/data/classes";
+import { lessonsFor, slotCapacity, type SlotCapacity } from "./capacity";
 import { getDayInfo, isSchoolHoliday, slotsForDay, type DayInfo } from "./dayType";
 import { buildFeatures, predict, type ModelFile } from "./model";
-import { addDays, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
+import { addDays, daysBetween, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
 import { resolveWait, roundWait, waitBand, type LiveOverride, type WaitBand, type WaitEstimate } from "./waitSources";
 import { weatherAt, type Forecast } from "./weather";
 
-export type Tag = "adults" | "rock" | "class";
+export const LESSONS_NOTE = "Programmes pool closed: Learn to Swim";
 
 export interface TimelineRow {
   /** Minutes since midnight. */
@@ -17,9 +18,21 @@ export interface TimelineRow {
   label: string;
   wait: WaitEstimate;
   band: WaitBand;
-  tags: Tag[];
-  /** Usual number of people, from staff. Shown only in the busy section. */
+  /** What changes in this slot: things are noted where they start and stop, not every hour they run. */
+  notes: string[];
+  /** Staff estimate as written: how many people want to be in. */
+  demand: { low: number; high: number };
+  /** People in the Leisure pool: the staff estimate, never above capacity. Shown only in the staff view. */
   people: { low: number; high: number };
+  /** Leisure-pool capacity with the lifeguards expected on duty. */
+  capacity: number;
+  /** Capacity with the most lifeguards possible on poolside. */
+  maxCapacity: number;
+  lifeguards: SlotCapacity["lifeguards"];
+  /** Demand is more than capacity, so lifeguards would be calling capacity. */
+  atCapacity: boolean;
+  /** People-count model prediction, or null when that model is not loaded. */
+  predictedPeople: number | null;
   /** When someone arriving at the start of the row would get in. */
   inBy: number;
   pastClose: boolean;
@@ -40,6 +53,8 @@ export interface DayTimeline {
   classes: DayClass[];
   /** Empty unless the day has a long wait. */
   reasons: WaitReason[];
+  /** True when the weather forecast covers this day; otherwise typical weather was used. */
+  forecastWeather: boolean;
 }
 
 // The forecast counts as a reason from these levels, in line with the weather effect the model was trained on.
@@ -49,6 +64,8 @@ const WET_ABOVE_MM = 0.2;
 export interface BuildContext {
   /** null means the model file failed validation; waits then come from the staff table. */
   model: ModelFile | null;
+  /** The people-count model for the staff view; omitted or null leaves predictions out. */
+  peopleModel?: ModelFile | null;
   forecast: Forecast;
   calendar?: Calendar;
 }
@@ -88,26 +105,58 @@ function reasonsFor(day: DayInfo, rows: TimelineRow[], ctx: BuildContext): WaitR
   return reasons;
 }
 
+function notesFor(
+  slots: { adults?: boolean; rock?: boolean }[],
+  index: number,
+  start: number,
+  end: number,
+  classes: DayClass[],
+  lessons: { start: number; end: number }[],
+): string[] {
+  const notes: string[] = [];
+  const slot = slots[index];
+  if (slot.adults) notes.push("Adults only");
+
+  const rockBefore = index > 0 && slots[index - 1].rock === true;
+  if (slot.rock && !rockBefore) notes.push("Rock wall opens");
+  if (!slot.rock && rockBefore) notes.push("Rock wall closes");
+
+  const within = (minutes: number) => minutes >= start && minutes < end;
+  for (const poolClass of classes) {
+    if (within(poolClass.start) && within(poolClass.end)) {
+      notes.push(`Aqua class ${formatTime(poolClass.start)}–${formatTime(poolClass.end)}`);
+    } else if (within(poolClass.start)) {
+      notes.push(`Aqua class starts ${formatTime(poolClass.start)}`);
+    } else if (within(poolClass.end)) {
+      notes.push(`Aqua class ends ${formatTime(poolClass.end)}`);
+    }
+  }
+
+  if (lessons.some((lesson) => lesson.start < end && lesson.end > start)) notes.push(LESSONS_NOTE);
+  return notes;
+}
+
 export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
   const day = getDayInfo(ymd, ctx.calendar);
-  if (day.closed) return { day, rows: [], classes: [], reasons: [] };
+  const forecastWeather = Object.keys(ctx.forecast).some((key) => key.startsWith(`${ymd}T`));
+  if (day.closed) return { day, rows: [], classes: [], reasons: [], forecastWeather };
 
   const classes = classesFor(day);
+  const lessons = lessonsFor(day);
   const slots = slotsForDay(day).filter((slot) => toMinutes(slot.start) < day.close);
 
   const rows = slots.map((slot, index): TimelineRow => {
     const start = toMinutes(slot.start);
     const end = index + 1 < slots.length ? toMinutes(slots[index + 1].start) : day.close;
 
-    const modelMinutes = ctx.model
-      ? predict(ctx.model, buildFeatures(day, start, weatherAt(ctx.forecast, ymd, start)))
-      : null;
+    const features = buildFeatures(day, start, weatherAt(ctx.forecast, ymd, start));
+    const modelMinutes = ctx.model ? predict(ctx.model, features) : null;
+    const peoplePrediction = ctx.peopleModel ? predict(ctx.peopleModel, features) : NaN;
     const wait = resolveWait({ slot, modelMinutes, live: null });
 
-    const tags: Tag[] = [];
-    if (slot.adults) tags.push("adults");
-    if (slot.rock) tags.push("rock");
-    if (classes.some((poolClass) => poolClass.start >= start && poolClass.start < end)) tags.push("class");
+    const notes = notesFor(slots, index, start, end, classes, lessons);
+    // Lifeguards call capacity, so the pool never holds more than it; the rest is the queue.
+    const { capacity, maxCapacity, lifeguards } = slotCapacity(day, start, end);
 
     const inBy = start + wait.minutes;
     return {
@@ -116,14 +165,22 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
       label: formatTime(start),
       wait,
       band: waitBand(wait.minutes),
-      tags,
-      people: { low: slot.low, high: slot.high },
+      notes,
+      demand: { low: slot.low, high: slot.high },
+      people: { low: Math.min(slot.low, capacity), high: Math.min(slot.high, capacity) },
+      capacity,
+      maxCapacity,
+      lifeguards,
+      atCapacity: slot.high > capacity,
+      predictedPeople: Number.isFinite(peoplePrediction)
+        ? Math.min(capacity, Math.max(0, Math.round(peoplePrediction)))
+        : null,
       inBy,
       pastClose: inBy >= day.close,
     };
   });
 
-  return { day, rows, classes, reasons: reasonsFor(day, rows, ctx) };
+  return { day, rows, classes, reasons: reasonsFor(day, rows, ctx), forecastWeather };
 }
 
 export function buildDays(startYmd: string, count: number, ctx: BuildContext): DayTimeline[] {
@@ -187,4 +244,56 @@ export function arrivalStatus(timeline: DayTimeline, start: number): NowStatus |
   const row = timeline.rows.find((candidate) => candidate.start === start);
   if (!row) return null;
   return { kind: "open", row, wait: row.wait, inBy: row.inBy, pastClose: row.pastClose };
+}
+
+// Always enough for the 7-day strip plus a spare day for a page left open past midnight.
+const MIN_DAYS_TO_BUILD = 8;
+
+/** How many days to build from the start date so the calendar reaches the look-ahead end. */
+export function daysToBuild(startYmd: string, lookaheadEndYmd: string): number {
+  return Math.max(MIN_DAYS_TO_BUILD, daysBetween(startYmd, lookaheadEndYmd) + 2);
+}
+
+/** Estimated people queueing: the staff demand above the slot's capacity. */
+export function queueFor(row: TimelineRow): { low: number; high: number } {
+  return {
+    low: Math.max(0, row.demand.low - row.capacity),
+    high: Math.max(0, row.demand.high - row.capacity),
+  };
+}
+
+export interface StaffSummary {
+  /** The busiest staff range, and every slot that has it. */
+  peak: { low: number; high: number; starts: number[] };
+  /** Null when the people model is not loaded. */
+  predictedPeak: { start: number; people: number } | null;
+  /** Starts of the slots where lifeguards would be calling capacity. */
+  atCapacity: number[];
+  /** The slot with the lowest middle of its staff range. */
+  quietest: { start: number; low: number; high: number };
+}
+
+/** Headline numbers for the staff view. Null on a closed day. */
+export function staffSummary(timeline: DayTimeline): StaffSummary | null {
+  const { rows } = timeline;
+  if (rows.length === 0) return null;
+
+  const highest = Math.max(...rows.map((row) => row.people.high));
+  const peakRows = rows.filter((row) => row.people.high === highest);
+  const peakLow = Math.max(...peakRows.map((row) => row.people.low));
+
+  const middle = (row: TimelineRow) => (row.people.low + row.people.high) / 2;
+  const quietest = rows.reduce((best, row) => (middle(row) < middle(best) ? row : best));
+
+  const predicted = rows.filter((row) => row.predictedPeople !== null);
+  const predictedPeak = predicted.length
+    ? predicted.reduce((best, row) => (row.predictedPeople! > best.predictedPeople! ? row : best))
+    : null;
+
+  return {
+    peak: { low: peakLow, high: highest, starts: peakRows.filter((row) => row.people.low === peakLow).map((row) => row.start) },
+    predictedPeak: predictedPeak ? { start: predictedPeak.start, people: predictedPeak.predictedPeople! } : null,
+    atCapacity: rows.filter((row) => row.atCapacity).map((row) => row.start),
+    quietest: { start: quietest.start, low: quietest.people.low, high: quietest.people.high },
+  };
 }
