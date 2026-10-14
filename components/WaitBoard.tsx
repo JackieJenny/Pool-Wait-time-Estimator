@@ -13,6 +13,7 @@ import {
 } from "@/lib/timeline";
 import { formatWait, type LiveOverride } from "@/lib/waitSources";
 import { BusySection } from "./BusySection";
+import { CalendarPanel } from "./CalendarPanel";
 import { DayPicker } from "./DayPicker";
 import { DayStrip } from "./DayStrip";
 import { LongWaitNotice } from "./LongWaitNotice";
@@ -37,9 +38,11 @@ interface WaitBoardProps {
   demoMinutes: number | null;
   /** Demo mode: pretend today is this date. Set with ?date=2026-10-14 in the address. */
   demoYmd: string | null;
+  /** The last date the calendar offers. */
+  lookaheadEnd: string;
 }
 
-export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd }: WaitBoardProps) {
+export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, lookaheadEnd }: WaitBoardProps) {
   const minuteStamp = useSyncExternalStore(subscribeToClock, getMinuteStamp, getServerMinuteStamp);
   const realClock = minuteStamp === null ? null : aucklandNow(new Date(minuteStamp * 60_000));
   const isDemo = demoMinutes !== null || demoYmd !== null;
@@ -49,11 +52,17 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd }: Wai
   const [pickedYmd, setPickedYmd] = useState<string | null>(null);
   // A time slot the visitor tapped, to see the wait for arriving then.
   const [pickedSlot, setPickedSlot] = useState<{ ymd: string; start: number } | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   // The page may have been open since yesterday, so "today" comes from the clock, not from days[0].
   const todayYmd = clock?.ymd ?? days[0].day.ymd;
   const visible = visibleDays(days, todayYmd);
-  const selected = visible.find((timeline) => timeline.day.ymd === pickedYmd) ?? visible[0];
+  // The calendar offers every built day from today to the look-ahead end (and always this week).
+  const lookahead = days.filter(
+    (timeline) => timeline.day.ymd >= todayYmd && (timeline.day.ymd <= lookaheadEnd || visible.includes(timeline)),
+  );
+  const selected = lookahead.find((timeline) => timeline.day.ymd === pickedYmd) ?? visible[0];
+  const beyondThisWeek = selected !== undefined && !visible.includes(selected);
 
   if (!selected) {
     return (
@@ -78,6 +87,7 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd }: Wai
   function handleSelectDay(ymd: string) {
     setPickedYmd(ymd);
     setPickedSlot(null);
+    setCalendarOpen(false);
   }
 
   function handlePick(start: number) {
@@ -115,11 +125,53 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd }: Wai
       <section aria-labelledby="timeline-heading" className="flex flex-col gap-3">
         <DayPicker days={visible} todayYmd={todayYmd} selectedYmd={selected.day.ymd} onSelect={handleSelectDay} />
 
+        {lookahead.length > visible.length && !calendarOpen && (
+          <div className="flex items-center justify-between gap-2">
+            {beyondThisWeek ? (
+              <button
+                type="button"
+                onClick={() => handleSelectDay(todayYmd)}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full border border-accent px-3 py-1 text-sm font-medium"
+              >
+                {dayLabel}
+                <span aria-hidden="true">✕</span>
+                <span className="sr-only">, back to today</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={() => setCalendarOpen(true)}
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-accent"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 fill-current">
+                <path d="M6 1h2v2h4V1h2v2h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3V1Zm10 7H4v9h12V8Z" />
+              </svg>
+              More dates
+            </button>
+          </div>
+        )}
+
+        {calendarOpen && (
+          <CalendarPanel
+            days={lookahead}
+            todayYmd={todayYmd}
+            selectedYmd={selected.day.ymd}
+            onSelect={handleSelectDay}
+            onClose={() => setCalendarOpen(false)}
+          />
+        )}
+
         <div>
           <h2 id="timeline-heading" className="text-lg font-semibold">
             {dayLabel === "Today" ? "Today's estimated wait times" : `Estimated wait times: ${dayLabel}`}
           </h2>
-          <p className="text-sm text-muted">Estimates for a typical day and the forecast weather.</p>
+          <p className="text-sm text-muted">
+            {selected.forecastWeather
+              ? "Estimates for a typical day and the forecast weather."
+              : "No forecast for this date yet, so this uses typical weather for the time of year."}
+          </p>
           {best && clock && (
             <p className="mt-1 text-sm">
               <span className="font-medium">Shortest estimated wait today:</span>{" "}

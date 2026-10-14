@@ -34,6 +34,8 @@ export interface Calendar {
   lifeguardClose: string;
   /** Date -> message shown to visitors. */
   closedDates: Record<string, string>;
+  /** The last date visitors can look up in the calendar. */
+  lookaheadEnd: string;
 }
 
 export const SCHEDULE = scheduleJson as Record<Pattern, PatternSchedule>;

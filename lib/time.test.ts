@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { addDays, aucklandNow, dayParts, dowOf, formatDayLabel, formatTime, parseDemoDate, parseDemoTime, toMinutes } from "./time";
+import {
+  addDays,
+  aucklandNow,
+  dayParts,
+  daysBetween,
+  dowOf,
+  formatDayLabel,
+  formatMonth,
+  formatTime,
+  monthGrid,
+  parseDemoDate,
+  parseDemoTime,
+  toMinutes,
+} from "./time";
 
 describe("aucklandNow", () => {
   it("converts a UTC instant to Auckland date and minutes (NZDT)", () => {
@@ -69,5 +82,34 @@ describe("parseDemoDate", () => {
     expect(parseDemoDate("2026-13-01")).toBeNull();
     expect(parseDemoDate("2026-02-30")).toBeNull();
     expect(parseDemoDate(["2026-10-14"])).toBeNull();
+  });
+});
+
+describe("daysBetween", () => {
+  it("counts whole days from one date to another", () => {
+    expect(daysBetween("2026-10-15", "2026-10-15")).toBe(0);
+    expect(daysBetween("2026-10-15", "2026-12-31")).toBe(77);
+    expect(daysBetween("2026-12-31", "2026-10-15")).toBe(-77);
+  });
+});
+
+describe("monthGrid", () => {
+  it("lays a month out in Monday-first weeks, padded with nulls", () => {
+    const october = monthGrid("2026-10");
+    expect(october).toHaveLength(5);
+    expect(october[0]).toEqual([null, null, null, "2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04"]);
+    expect(october[4]).toEqual(["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31", null]);
+  });
+  it("handles a month that starts on a Monday", () => {
+    const february = monthGrid("2027-02");
+    expect(february[0][0]).toBe("2027-02-01");
+    expect(february).toHaveLength(4);
+  });
+});
+
+describe("formatMonth", () => {
+  it("names the month and year", () => {
+    expect(formatMonth("2026-10")).toBe("October 2026");
+    expect(formatMonth("2026-12")).toBe("December 2026");
   });
 });

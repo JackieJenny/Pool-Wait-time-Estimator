@@ -8,8 +8,9 @@ It is an **estimate, not a live count**. The page says so to visitors.
 
 1. **If you arrive now:** the estimated wait and roughly when they would get in. Tapping any time below switches this to "if you arrive at 3pm".
 2. **Wait times by time of day** for today and each of the next 6 days: a bar chart showing the shape of the day, then the list of times.
-3. **Shortest wait today**, and a yellow notice on days with long waits saying why: weekend, school holidays, public holiday, or hot or wet weather in the forecast.
-4. **How busy is it?** A collapsed section with the usual number of people. This is secondary; the wait is the focus.
+3. **More dates:** a calendar up to the look-ahead end date (`lookaheadEnd` in `data/calendar.json`, currently 31 December 2026). Each date is coloured by its longest expected wait. Beyond the 8-day forecast, the model uses typical weather for the time of year, and the page says so.
+4. **Shortest wait today**, and a yellow notice on days with long waits saying why: weekend, school holidays, public holiday, or hot or wet weather in the forecast.
+5. **How busy is it?** A collapsed section with the usual number of people. This is secondary; the wait is the focus.
 
 All times are Auckland time, whatever the visitor's device is set to.
 

@@ -4,7 +4,7 @@ import type { Calendar } from "@/data";
 import { CLASSES, NO_CLASS_DATES } from "@/data/classes";
 import { getDayInfo, isSchoolHoliday, slotsForDay, type DayInfo } from "./dayType";
 import { buildFeatures, predict, type ModelFile } from "./model";
-import { addDays, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
+import { addDays, daysBetween, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
 import { resolveWait, roundWait, waitBand, type LiveOverride, type WaitBand, type WaitEstimate } from "./waitSources";
 import { weatherAt, type Forecast } from "./weather";
 
@@ -40,6 +40,8 @@ export interface DayTimeline {
   classes: DayClass[];
   /** Empty unless the day has a long wait. */
   reasons: WaitReason[];
+  /** True when the weather forecast covers this day; otherwise typical weather was used. */
+  forecastWeather: boolean;
 }
 
 // The forecast counts as a reason from these levels, in line with the weather effect the model was trained on.
@@ -90,7 +92,8 @@ function reasonsFor(day: DayInfo, rows: TimelineRow[], ctx: BuildContext): WaitR
 
 export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
   const day = getDayInfo(ymd, ctx.calendar);
-  if (day.closed) return { day, rows: [], classes: [], reasons: [] };
+  const forecastWeather = Object.keys(ctx.forecast).some((key) => key.startsWith(`${ymd}T`));
+  if (day.closed) return { day, rows: [], classes: [], reasons: [], forecastWeather };
 
   const classes = classesFor(day);
   const slots = slotsForDay(day).filter((slot) => toMinutes(slot.start) < day.close);
@@ -123,7 +126,7 @@ export function buildDayTimeline(ymd: string, ctx: BuildContext): DayTimeline {
     };
   });
 
-  return { day, rows, classes, reasons: reasonsFor(day, rows, ctx) };
+  return { day, rows, classes, reasons: reasonsFor(day, rows, ctx), forecastWeather };
 }
 
 export function buildDays(startYmd: string, count: number, ctx: BuildContext): DayTimeline[] {
@@ -187,4 +190,18 @@ export function arrivalStatus(timeline: DayTimeline, start: number): NowStatus |
   const row = timeline.rows.find((candidate) => candidate.start === start);
   if (!row) return null;
   return { kind: "open", row, wait: row.wait, inBy: row.inBy, pastClose: row.pastClose };
+}
+
+// Always enough for the 7-day strip plus a spare day for a page left open past midnight.
+const MIN_DAYS_TO_BUILD = 8;
+
+/** How many days to build from the start date so the calendar reaches the look-ahead end. */
+export function daysToBuild(startYmd: string, lookaheadEndYmd: string): number {
+  return Math.max(MIN_DAYS_TO_BUILD, daysBetween(startYmd, lookaheadEndYmd) + 2);
+}
+
+/** The band of the day's longest wait, for colouring the calendar. Null on a closed day. */
+export function peakBand(timeline: DayTimeline): WaitBand | null {
+  if (timeline.rows.length === 0) return null;
+  return waitBand(Math.max(...timeline.rows.map((row) => row.wait.minutes)));
 }

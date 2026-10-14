@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CALENDAR } from "@/data";
 import { loadModel } from "./loadModel";
-import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
+import { arrivalStatus, bestRemaining, bestTimeLabel, buildDays, daysToBuild, peakBand, buildDayTimeline, currentStatus, visibleDays, type BuildContext } from "./timeline";
 
 // No model and no forecast: waits come from the staff table.
 const ctx: BuildContext = { model: null, forecast: {} };
@@ -223,5 +223,37 @@ describe("arrivalStatus", () => {
   it("returns nothing for a time that is not a slot that day", () => {
     expect(arrivalStatus(saturday, 330)).toBeNull();
     expect(arrivalStatus(saturday, 905)).toBeNull();
+  });
+});
+
+describe("daysToBuild", () => {
+  it("covers every day up to the look-ahead end, plus one spare", () => {
+    expect(daysToBuild("2026-10-15", "2026-12-31")).toBe(79);
+  });
+  it("still builds at least eight days near or past the end", () => {
+    expect(daysToBuild("2026-12-30", "2026-12-31")).toBe(8);
+    expect(daysToBuild("2027-03-01", "2026-12-31")).toBe(8);
+  });
+});
+
+describe("peakBand", () => {
+  it("is the band of the day's longest wait", () => {
+    expect(peakBand(buildDayTimeline("2026-10-17", ctx))).toBe("long");
+    expect(peakBand(buildDayTimeline("2026-10-13", ctx))).toBe("short");
+  });
+  it("is null on a closed day", () => {
+    const calendar = { ...CALENDAR, closedDates: { "2026-10-17": "Closed" } };
+    expect(peakBand(buildDayTimeline("2026-10-17", { ...ctx, calendar }))).toBeNull();
+  });
+});
+
+describe("forecastWeather", () => {
+  it("is true when the forecast covers the day", () => {
+    const forecast = { "2026-10-17T12": { tempC: 18, rainMm: 0 } };
+    expect(buildDayTimeline("2026-10-17", { ...ctx, forecast }).forecastWeather).toBe(true);
+  });
+  it("is false when the day is beyond the forecast", () => {
+    const forecast = { "2026-10-16T12": { tempC: 18, rainMm: 0 } };
+    expect(buildDayTimeline("2026-11-20", { ...ctx, forecast }).forecastWeather).toBe(false);
   });
 });
