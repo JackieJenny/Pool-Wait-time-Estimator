@@ -46,7 +46,7 @@ export function PeopleChart({ rows, scaleMax }: PeopleChartProps) {
 
   return (
     <figure className="mt-4">
-      <figcaption className="text-sm font-medium">How full the Leisure pool is</figcaption>
+      <figcaption className="text-sm font-medium">Todays Estimation of Pool Fullness</figcaption>
 
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}

@@ -33,7 +33,26 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
    - **Save round.** Before saving, the button shows the wait it will publish.
    - Shows when the next round is due.
    - **Line's gone: end rounds** returns to the normal state and sets the website to "No wait".
-4. **Published wait** = people in line ÷ the average spaces over the most recent rounds (up to 3) × 15 minutes, rounded with the existing `roundWait`. If the average spaces is 0, the wait shows "1 hr+".
+4. **Published wait: people get in in batches every 15 minutes, so the wait steps up by round.**
+   - **The pieces:**
+     - Average spaces = the mean of the spaces in the most recent rounds (up to 3).
+     - A new arrival's place in line = people in line + 1.
+     - Rounds to wait = place ÷ average spaces, rounded **up**.
+     - Next release = 15 minutes after the last saved round.
+   - **Wait** = minutes until the next release + 15 × (rounds to wait − 1).
+   - **Counting down:** the wait shrinks between rounds as the next release gets closer, and recalculates when reception saves a round.
+   - **Worked example:** a round saved at 2:45pm with 24 in line and the last three rounds giving 10, 15 and 5 spaces.
+     - Average 10.
+     - Place 25.
+     - 3 rounds (releases at 3:00, 3:15 and 3:30).
+     - The wait is 45 min at 2:45pm and 35 min at 2:55pm.
+   - **Display:**
+     - Multiples of 5 show as now ("~45 min").
+     - 60 or more shows as "1 hr+".
+   - **Edge cases:**
+     - **Nobody in line at capacity:** place 1, so the wait is just the time until the next release. The website shows **"Under 15 min"**, not "No wait" (decided with the user).
+     - **Average spaces 0:** "1 hr+".
+     - **The next release time has passed without a new round:** treat the next release as now, until the 30-minute expiry falls back to the model.
 5. **Public page labelling:** a reception value says "Updated by reception at 2:40pm" in place of "Estimated" / "Predicted".
 6. **Missed rounds and expiry:**
    - A round's wait stays on the website for 30 minutes after it is saved, then the website falls back to the model.
@@ -62,6 +81,21 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
 - Moving the public "Staff view: customer numbers" section to `/admin`. Possible later, not part of this.
 - Push notifications or reminders when a round is due, beyond the on-screen "next round" time.
 
+## Later phase: hands-off retraining (not built now)
+
+**The goal (the user's):** once the project is approved and real headcount and reception data is coming in, the model improves without anyone retraining it by hand.
+
+**The intended shape:**
+- A scheduled job, e.g. a weekly GitHub Action, that:
+  1. exports the records,
+  2. retrains,
+  3. tests the new model on the most recent weeks of real readings it didn't train on,
+  4. publishes it only if it beats both the current model and the staff table. Otherwise it keeps the current model and flags it.
+- Trust it unattended only after real data covers term time, school holidays, summer and winter: realistically several months to a year.
+- Until then, a person checks each new model.
+
+**For this project:** the records saved here must already hold everything that job will need, i.e. time, action, spaces, line count, published wait, the model's prediction and weather.
+
 ## Anti-goals (it fails if…)
 
 - Reception has to do more than a few taps per round, or is nagged when it's quiet.
@@ -89,6 +123,7 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
 - Clear wait button; Looks right button; silence is weak evidence only when the model predicted no wait.
 - A reception value expires 30 minutes after it's saved and the site falls back to the model.
 - A shared staff PIN.
+- The wait counts whole 15-minute release rounds (rounded up), not a steady flow. An empty line at capacity shows "Under 15 min".
 - The layout follows the two-state mockup (not-at-capacity and rounds).
 
 ## My calls (the user can override)
@@ -112,7 +147,7 @@ Reception at Albany Pools enters what is actually happening at the front desk, a
 - **Scope of a live value:** a reception value only replaces the current wait ("now" card and the current hour). Later hours on the timeline stay as the model predicts them.
 - **Looks right:** records a confirmation only. It doesn't change the website or extend anything, and it's only offered outside rounds.
 - **Start rounds:** changes nothing on the website by itself. The first saved round publishes the first wait.
-- **Line count 0 in a round:** publishes "No wait" but stays in rounds until reception taps End rounds.
+- **Line count 0 in a round:** shows "Under 15 min" (see goal 4) and stays in rounds until reception taps End rounds.
 - **Closed or after hours:** the dashboard says the pool is closed and offers no actions.
 
 ## Left to the builder
