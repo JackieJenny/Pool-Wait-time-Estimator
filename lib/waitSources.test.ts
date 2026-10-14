@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Slot } from "@/data";
-import { formatWait, getLiveOverride, resolveWait, roundWait, waitBand } from "./waitSources";
+import { formatWait, resolveWait, roundWait, waitBand } from "./waitSources";
 
 const slot: Slot = { start: "13:00", low: 100, high: 120, wait: 45, plus: true };
 
@@ -30,12 +30,6 @@ describe("resolveWait", () => {
     expect(resolveWait({ slot, modelMinutes: 52.1, live })).toEqual({
       minutes: 20, source: "live", plus: false, underFifteen: false, updatedMs: 1000,
     });
-  });
-});
-
-describe("getLiveOverride", () => {
-  it("returns nothing until the staff admin exists", async () => {
-    expect(await getLiveOverride()).toBeNull();
   });
 });
 

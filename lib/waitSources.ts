@@ -1,5 +1,5 @@
 // Where a wait comes from, in priority order:
-//   1. live  - a wait entered by staff for right now (future admin page)
+//   1. live  - reception's wait for right now, from /admin (read in lib/live.ts)
 //   2. model - the ML prediction
 //   3. table - the staff estimate in data/schedule.json
 
@@ -29,15 +29,6 @@ export interface LiveOverride {
 
 const MAX_WAIT = 180;
 const HOUR_PLUS = 60;
-
-/**
- * The staff admin page is not built yet, so there is never a live wait.
- * When it exists, this reads the current override from its data store and
- * returns null once the override has expired.
- */
-export async function getLiveOverride(): Promise<LiveOverride | null> {
-  return null;
-}
 
 /** Clamp to 0-180 and round to the nearest 5; anything under 2.5 becomes 0. */
 export function roundWait(raw: number): number {

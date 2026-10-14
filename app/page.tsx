@@ -4,7 +4,7 @@ import { CALENDAR } from "@/data";
 import { loadModel, loadPeopleModel } from "@/lib/loadModel";
 import { aucklandNow, parseDemoDate, parseDemoTime } from "@/lib/time";
 import { buildDays, daysToBuild } from "@/lib/timeline";
-import { getLiveOverride } from "@/lib/waitSources";
+import { getLiveOverride, liveForRequest } from "@/lib/live";
 import { fetchForecast } from "@/lib/weather";
 
 export default async function Page({ searchParams }: PageProps<"/">) {
@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: PageProps<"/">) {
   return (
     <WaitBoard
       days={days}
-      live={live}
+      live={liveForRequest(live, { demoMinutes, demoYmd })}
       modelActive={model !== null}
       demoMinutes={demoMinutes}
       demoYmd={demoYmd}

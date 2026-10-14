@@ -1,6 +1,6 @@
-import { formatTime } from "@/lib/time";
+import { aucklandNow, formatTime } from "@/lib/time";
 import type { NowStatus } from "@/lib/timeline";
-import { formatWait, type WaitBand, type WaitSource } from "@/lib/waitSources";
+import { formatWait, type WaitBand, type WaitEstimate, type WaitSource } from "@/lib/waitSources";
 
 export const BAND_CLASSES: Record<WaitBand, string> = {
   none: "bg-band-none text-band-none-ink",
@@ -10,10 +10,17 @@ export const BAND_CLASSES: Record<WaitBand, string> = {
 };
 
 const SOURCE_LABELS: Record<WaitSource, string> = {
-  live: "Set by staff",
+  live: "Updated by reception",
   model: "Predicted",
   table: "Staff estimate",
 };
+
+/** "Updated by reception at 2:40pm" for a live wait, otherwise where the estimate came from. */
+function sourceLabel(wait: WaitEstimate): string {
+  const label = SOURCE_LABELS[wait.source];
+  if (wait.source !== "live" || wait.updatedMs === undefined) return label;
+  return `${label} at ${formatTime(aucklandNow(new Date(wait.updatedMs)).minutes)}`;
+}
 
 interface NowCardProps {
   /** null until the browser clock is known. */
@@ -41,17 +48,15 @@ export function NowCard({ status, arrivalLabel, reset }: NowCardProps) {
 
         {status?.kind === "open" && (
           <>
-            <p className="text-6xl font-bold leading-none tracking-tight">
-              {status.wait.minutes === 0 ? "No wait" : formatWait(status.wait)}
-            </p>
+            <p className="text-6xl font-bold leading-none tracking-tight">{formatWait(status.wait)}</p>
             <p className="mt-2 text-lg">
-              {status.wait.minutes === 0
+              {status.wait.minutes === 0 && !status.wait.underFifteen
                 ? "No wait expected. You should get straight in."
                 : status.pastClose
                   ? "Unlikely to get in before close."
                   : `In by about ${formatTime(status.inBy)}.`}
             </p>
-            <p className="mt-2 text-sm text-muted">{SOURCE_LABELS[status.wait.source]}</p>
+            <p className="mt-2 text-sm text-muted">{sourceLabel(status.wait)}</p>
           </>
         )}
       </div>
