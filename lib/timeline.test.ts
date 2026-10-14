@@ -129,9 +129,9 @@ describe("currentStatus", () => {
     expect(currentStatus(days, "2026-10-18", 1200)).toEqual({ kind: "closed", message: "Closed. Opens 5:30am tomorrow." });
   });
   it("uses a live staff override for the current wait", () => {
-    const live = { minutes: 20, untilIso: "2026-10-17T00:00:00Z" };
+    const live = { minutes: 20, underFifteen: false, updatedMs: 1000, untilMs: 2000 };
     expect(currentStatus(days, "2026-10-17", 690, live)).toMatchObject({
-      kind: "open", wait: { minutes: 20, source: "live" }, inBy: 710,
+      kind: "open", wait: { minutes: 20, source: "live", updatedMs: 1000 }, inBy: 710,
     });
   });
   it("shows the closure message on a closed day", () => {

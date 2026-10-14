@@ -175,3 +175,46 @@ def test_exported_people_trees_reproduce_sklearn(trained):
     samples = json.loads((trained / "people_parity_samples.json").read_text())
     for sample in samples:
         assert walk(model, sample["features"]) == pytest.approx(sample["prediction"], abs=1e-6)
+
+
+def write_records(path, count):
+    rows = [{
+        "date": f"2027-11-{(i % 28) + 1:02d}", "dow": 5, "hour": 14.0, "weekend_pattern": 1, "early_close": 0,
+        "temp_c": 20.0, "rain_mm": 0.0, "staff_wait": 45, "wait_min": 120, "weight": 5, "source": "reception",
+    } for i in range(count)]
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+SATURDAY_2PM = [5, 14.0, 1, 0, 20.0, 0.0]
+
+
+def test_train_learns_from_reception_records(trained, tmp_path):
+    records = write_records(tmp_path / "records.csv", 30)
+    result = train(trained / "observations.csv", tmp_path / "with_records", n_estimators=10, records_path=records)
+    assert result["metrics"]["receptionRows"] == 30
+    assert result["metrics"]["maeModelReception"] is not None
+    assert result["metrics"]["maeStaffTableReception"] == 75.0
+
+    before = json.loads((trained / "model.json").read_text())
+    after = json.loads((tmp_path / "with_records" / "model.json").read_text())
+    assert walk(after, SATURDAY_2PM) > walk(before, SATURDAY_2PM)
+
+
+def test_train_skips_the_reception_hold_out_with_few_records(trained, tmp_path):
+    records = write_records(tmp_path / "records.csv", 5)
+    result = train(trained / "observations.csv", tmp_path / "few", n_estimators=10, records_path=records)
+    assert result["metrics"]["receptionRows"] == 5
+    assert result["metrics"]["maeModelReception"] is None
+
+
+def test_reception_hold_out_ignores_silence_rows(trained, tmp_path):
+    path = write_records(tmp_path / "records.csv", 30)
+    silence = pd.DataFrame([{
+        "date": "2027-11-30", "dow": 1, "hour": 9.0, "weekend_pattern": 0, "early_close": 0,
+        "temp_c": 15.0, "rain_mm": 0.0, "staff_wait": 0, "wait_min": 0, "weight": 0.5, "source": "silence",
+    }] * 20)
+    pd.concat([pd.read_csv(path), silence]).to_csv(path, index=False)
+    result = train(trained / "observations.csv", tmp_path / "silence", n_estimators=10, records_path=path)
+    assert result["metrics"]["receptionRows"] == 30
+    assert result["metrics"]["maeStaffTableReception"] == 75.0

@@ -16,6 +16,7 @@ import { StaffSection } from "./StaffSection";
 import { CalendarPanel } from "./CalendarPanel";
 import { DayPicker } from "./DayPicker";
 import { DayStrip } from "./DayStrip";
+import { LiveRefresh } from "./LiveRefresh";
 import { LongWaitNotice } from "./LongWaitNotice";
 import { NowCard } from "./NowCard";
 import { PageFooter } from "./PageFooter";
@@ -102,6 +103,7 @@ export function WaitBoard({ days, live, modelActive, demoMinutes, demoYmd, looka
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
+      {!isDemo && <LiveRefresh />}
       <header>
         <p className="text-sm font-medium text-accent">Albany Pools</p>
         <h1 className="text-2xl font-semibold tracking-tight">Estimated wait times</h1>

@@ -24,7 +24,7 @@ Each wait is resolved in this order:
 
 | Order | Source | Status |
 |---|---|---|
-| 1 | **Live:** a wait entered by staff for right now | Not built yet. `getLiveOverride()` in `lib/waitSources.ts` is the place it plugs in. |
+| 1 | **Live:** reception's wait for right now, from the dashboard at `/admin` | Working. It shows only for the current time, and lapses back to the model (see below). |
 | 2 | **Model:** a machine learning prediction | Working, trained on synthetic data (see below). |
 | 3 | **Staff table:** the estimates in `data/schedule.json` | Fallback if the model file fails validation. |
 
@@ -42,11 +42,7 @@ On held-out synthetic data the model and the staff table are about equally accur
 
 ### Moving to real data
 
-1. Log real observations with the same columns as `ml/data/synthetic_observations.csv`: `date, dow, hour, weekend_pattern, early_close, temp_c, rain_mm, people, staff_low, staff_high, capacity, staff_wait, wait_min`.
-2. Point `ml/train.py` at that file and run it.
-3. Commit the new `ml/model/model.json`.
-
-Nothing in the web app changes.
+Reception's dashboard records real readings (see "Reception dashboard"). Retrain with them as described under "Retraining the model". Nothing in the web app changes.
 
 ## Running it
 
@@ -64,6 +60,43 @@ npm test
 npm run lint
 npm run build
 ```
+
+## Reception dashboard
+
+Reception opens `/admin` on the desk tablet and types the staff PIN. The login lasts 12 hours.
+
+- **Most of the day:** nothing to do.
+  - **Looks right** notes that the website is right.
+  - **Clear wait** sets the website to "No wait" until the end of the hour, when the model is showing a wait that isn't there.
+- **At capacity:** tap **We're at capacity: start wait times**. After each lifeguard headcount (every 15 minutes):
+  1. Tap the **Spaces from lifeguards** (0 to 25).
+  2. Check **People waiting**. It's filled in from the last count minus the spaces.
+  3. Tap **Update wait time**.
+- **How the wait is worked out:** people get in in batches, so the wait counts whole 15-minute headcounts.
+  - Example: 24 waiting, with the last three headcounts averaging 10 spaces, is 45 minutes just after a headcount, and counts down until the next one.
+  - Nobody waiting shows "Under 15 min".
+- **If a headcount is missed,** the website goes back to the model 30 minutes after the last update.
+- **Queue's gone: back to normal** ends it, and the website shows "No wait" until the end of the hour.
+
+The public page shows "Updated by reception at …" for these waits, refreshes itself each minute, and never shows them in the demo view (`?at=`, `?date=`).
+
+### Setting it up
+
+| Variable | What it is |
+|---|---|
+| `STAFF_PIN` | The PIN reception types. |
+| `SESSION_SECRET` | A long random string that signs the login cookie. Required in production. |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis, which stores the live wait and the records. Add the Upstash integration in Vercel and these are set for you. |
+
+- **On a laptop:** copy `.env.example` to `.env.local`. Without the Upstash variables, everything is stored in `.data/reception.json` (git-ignored), so the demo works offline.
+- **On Vercel:** set the same variables under Project Settings, Environment Variables.
+
+### Records for training
+
+Every tap is saved with the time, the spaces and the people waiting, the wait put on the website, what the model predicted, and the weather. While logged in, download them from `/admin/export` as a CSV:
+
+- Reception's readings count 5 times as much as a synthetic row.
+- Quiet hours count as a weak "no wait" (half a synthetic row), but only where the model already predicted no wait and reception did nothing within an hour. Busy hours with no entry are never used, because reception may just have been too busy.
 
 ## Updating the pool's details
 
@@ -112,6 +145,14 @@ npm test
 
 On macOS or Linux use `ml/.venv/bin/python`.
 
+**With reception's records:** download `/admin/export` and pass it in:
+
+```bash
+ml/.venv/Scripts/python ml/train.py --records reception-records.csv
+```
+
+Reception's readings from the latest 20% of days are held back (quiet-hour rows always train). `train.py` prints how far off the model and the staff table were against them. Commit the new model only if the model beats the staff table there.
+
 `train.py` trains two models on the same inputs and writes four files. Commit all four.
 
 - `ml/model/model.json`: the wait model.
@@ -125,7 +166,8 @@ The people model is about as accurate as the middle of the staff range, capped a
 ```
 app/, components/   The page (Next.js, React, Tailwind)
 data/               Pool schedule and calendar, shared by the website and the ML pipeline
-lib/                Time, day rules, model inference, weather, timelines (unit tested)
+app/admin/          Reception dashboard, its PIN login and the training export
+lib/                Time, day rules, model inference, weather, timelines, reception logic (unit tested)
 ml/                 Synthetic data generator and model training (Python, scikit-learn)
 docs/               Staff source notes, design spec and implementation plan
 ```
@@ -160,6 +202,6 @@ Dates are entered by hand. The lists currently run to the end of 2027; lifeguard
 
 ## Not built yet
 
-- Staff admin page for the live wait (needs a login and a small data store).
-- Collection of real attendance data.
+- Automatic retraining on a schedule, once real data covers the seasons. See the reception dashboard design in `docs/superpowers/specs/`.
+- Importing the historical headcount records.
 - Other programmes, such as Learn to Swim lane closures.
