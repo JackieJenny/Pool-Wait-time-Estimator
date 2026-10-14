@@ -47,3 +47,90 @@ export function roundOverride(rounds: Round[], nowMs: number): LiveOverride | nu
   const minutes = Math.min(untilRelease + ROUND_MINUTES * (roundsToWait - 1), MAX_WAIT);
   return { minutes, underFifteen: last.line === 0, updatedMs: last.atMs, untilMs };
 }
+
+export interface ReceptionState {
+  /** "rounds" while the pool is at capacity and reception is entering headcount rounds. */
+  mode: "normal" | "rounds";
+  /** The most recent rounds, up to 3. */
+  rounds: Round[];
+  /** When reception last cleared the wait (or ended a queue), and until when "No wait" holds. */
+  clearedAtMs: number | null;
+  clearedUntilMs: number | null;
+}
+
+export const INITIAL_STATE: ReceptionState = { mode: "normal", rounds: [], clearedAtMs: null, clearedUntilMs: null };
+
+export type ReceptionAction =
+  | { kind: "confirm" }
+  | { kind: "clear" }
+  | { kind: "start" }
+  | { kind: "round"; spaces: Spaces; line: number }
+  | { kind: "end" };
+
+const MAX_LINE = 300;
+
+function wholeNumber(value: unknown): number | null {
+  if (typeof value === "string" && value.trim() === "") return null;
+  const number = typeof value === "string" ? Number(value) : value;
+  return typeof number === "number" && Number.isInteger(number) ? number : null;
+}
+
+/** Validates a submitted action. Form fields arrive as strings. */
+export function parseAction(input: { kind?: unknown; spaces?: unknown; line?: unknown }): ReceptionAction | null {
+  switch (input.kind) {
+    case "confirm":
+    case "clear":
+    case "start":
+    case "end":
+      return { kind: input.kind };
+    case "round": {
+      const spaces = wholeNumber(input.spaces);
+      const line = wholeNumber(input.line);
+      if (spaces === null || !SPACES.includes(spaces as Spaces)) return null;
+      if (line === null || line < 0 || line > MAX_LINE) return null;
+      return { kind: "round", spaces: spaces as Spaces, line };
+    }
+    default:
+      return null;
+  }
+}
+
+/** The state after an action, or null when the action is not available in this mode. */
+export function applyAction(
+  state: ReceptionState,
+  action: ReceptionAction,
+  nowMs: number,
+  slotEndMs: number,
+): ReceptionState | null {
+  const normal = state.mode === "normal";
+  switch (action.kind) {
+    case "confirm":
+      return normal ? state : null;
+    case "clear":
+      return normal ? { ...state, clearedAtMs: nowMs, clearedUntilMs: slotEndMs } : null;
+    case "start":
+      return normal ? { mode: "rounds", rounds: [], clearedAtMs: null, clearedUntilMs: null } : null;
+    case "round": {
+      if (normal) return null;
+      const round: Round = { atMs: nowMs, spaces: action.spaces, line: action.line };
+      return { ...state, rounds: [...state.rounds, round].slice(-ROUNDS_AVERAGED) };
+    }
+    case "end":
+      return normal ? null : { mode: "normal", rounds: [], clearedAtMs: nowMs, clearedUntilMs: slotEndMs };
+  }
+}
+
+/** What reception's state puts on the website now, or null to show the model. */
+export function liveOverride(state: ReceptionState, nowMs: number): LiveOverride | null {
+  if (state.mode === "rounds") return roundOverride(state.rounds, nowMs);
+  if (state.clearedAtMs !== null && state.clearedUntilMs !== null && nowMs < state.clearedUntilMs) {
+    return { minutes: 0, underFifteen: false, updatedMs: state.clearedAtMs, untilMs: state.clearedUntilMs };
+  }
+  return null;
+}
+
+/** Pre-filled line count: the last count minus the spaces just released. */
+export function suggestedLine(state: ReceptionState, spaces: Spaces): number {
+  const last = latestFirst(state.rounds)[0];
+  return last ? Math.max(0, last.line - spaces) : 0;
+}
