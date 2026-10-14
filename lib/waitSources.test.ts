@@ -26,8 +26,10 @@ describe("resolveWait", () => {
     expect(resolveWait({ slot, modelMinutes: 900, live: null })).toEqual({ minutes: 180, source: "model", plus: false });
   });
   it("prefers a live staff override over everything", () => {
-    const live = { minutes: 20, untilIso: "2026-10-17T00:00:00Z" };
-    expect(resolveWait({ slot, modelMinutes: 52.1, live })).toEqual({ minutes: 20, source: "live", plus: false });
+    const live = { minutes: 20, underFifteen: false, updatedMs: 1000, untilMs: 2000 };
+    expect(resolveWait({ slot, modelMinutes: 52.1, live })).toEqual({
+      minutes: 20, source: "live", plus: false, underFifteen: false, updatedMs: 1000,
+    });
   });
 });
 
@@ -44,6 +46,7 @@ describe("formatWait", () => {
     expect(formatWait({ minutes: 45, source: "table", plus: true })).toBe("45+ min");
     expect(formatWait({ minutes: 60, source: "model", plus: false })).toBe("1 hr+");
     expect(formatWait({ minutes: 120, source: "table", plus: true })).toBe("1 hr+");
+    expect(formatWait({ minutes: 10, source: "live", plus: false, underFifteen: true })).toBe("Under 15 min");
   });
 });
 

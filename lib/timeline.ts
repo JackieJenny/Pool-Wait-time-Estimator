@@ -6,7 +6,7 @@ import { lessonsFor, slotCapacity, type SlotCapacity } from "./capacity";
 import { getDayInfo, isSchoolHoliday, slotsForDay, type DayInfo } from "./dayType";
 import { buildFeatures, predict, type ModelFile } from "./model";
 import { addDays, daysBetween, dowOf, formatDayLabel, formatTime, toMinutes } from "./time";
-import { resolveWait, roundWait, waitBand, type LiveOverride, type WaitBand, type WaitEstimate } from "./waitSources";
+import { liveEstimate, resolveWait, waitBand, type LiveOverride, type WaitBand, type WaitEstimate } from "./waitSources";
 import { weatherAt, type Forecast } from "./weather";
 
 export const LESSONS_NOTE = "Programmes pool closed: Learn to Swim";
@@ -216,8 +216,7 @@ export function currentStatus(
   const row = rows.find((candidate) => nowMinutes >= candidate.start && nowMinutes < candidate.end);
   if (nowMinutes >= day.close || !row) return { kind: "closed", message: nextOpeningMessage(days, todayYmd) };
 
-  const wait: WaitEstimate =
-    live && Number.isFinite(live.minutes) ? { minutes: roundWait(live.minutes), source: "live", plus: false } : row.wait;
+  const wait: WaitEstimate = live && Number.isFinite(live.minutes) ? liveEstimate(live) : row.wait;
   const inBy = nowMinutes + wait.minutes;
   return { kind: "open", row, wait, inBy, pastClose: inBy >= day.close };
 }

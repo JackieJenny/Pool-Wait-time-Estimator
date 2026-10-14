@@ -14,11 +14,17 @@ export interface WaitEstimate {
   source: WaitSource;
   /** Staff gave this as "or more". */
   plus: boolean;
+  /** Live only: an empty line at capacity, so the wait is until the next release. */
+  underFifteen?: boolean;
+  /** Live only: when reception last updated it. */
+  updatedMs?: number;
 }
 
 export interface LiveOverride {
   minutes: number;
-  untilIso: string;
+  underFifteen: boolean;
+  updatedMs: number;
+  untilMs: number;
 }
 
 const MAX_WAIT = 180;
@@ -39,10 +45,20 @@ export function roundWait(raw: number): number {
   return Math.round(clamped / 5) * 5;
 }
 
+export function liveEstimate(live: LiveOverride): WaitEstimate {
+  return {
+    minutes: roundWait(live.minutes),
+    source: "live",
+    plus: false,
+    underFifteen: live.underFifteen,
+    updatedMs: live.updatedMs,
+  };
+}
+
 export function resolveWait(args: { slot: Slot; modelMinutes: number | null; live: LiveOverride | null }): WaitEstimate {
   const { slot, modelMinutes, live } = args;
   if (live && Number.isFinite(live.minutes)) {
-    return { minutes: roundWait(live.minutes), source: "live", plus: false };
+    return liveEstimate(live);
   }
   if (modelMinutes !== null && Number.isFinite(modelMinutes)) {
     return { minutes: roundWait(modelMinutes), source: "model", plus: false };
@@ -51,6 +67,7 @@ export function resolveWait(args: { slot: Slot; modelMinutes: number | null; liv
 }
 
 export function formatWait(estimate: WaitEstimate): string {
+  if (estimate.underFifteen) return "Under 15 min";
   if (estimate.minutes === 0) return "No wait";
   if (estimate.minutes >= HOUR_PLUS) return "1 hr+";
   return estimate.plus ? `${estimate.minutes}+ min` : `~${estimate.minutes} min`;
